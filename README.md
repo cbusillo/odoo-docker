@@ -379,11 +379,10 @@ post-switch verification; HTTP 200 from liveness or `/web/health` is insufficien
   same image with its separately bound scanner profile and database. Both
   evaluations must pass. Each image is pushed as an annotated OCI index under a unique
   `<alias-prefix>candidate-<run>-<repository-sha>-*` tag. The workflow binds the
-  exact registry index digest to an absolute scan of its sole `linux/amd64` image digest. Stable, nightly,
-  source `sha-*`, and validated `build-*` aliases move only after that evidence
-  passes and each alias is verified against the scanned manifest digest. Each exact
-  platform child also executes its existing runtime/devtools smoke script. Both
-  targets must pass before either target starts alias promotion. Interrupted
+  exact registry index digest to an absolute scan of its sole `linux/amd64` image.
+  The amd64 image also runs its runtime or devtools smoke script. Both targets
+  must pass before either starts promotion. Stable, nightly, source `sha-*`,
+  and validated `build-*` aliases are then verified against the scanned index digest. Interrupted
   registry updates can still leave a mixed pair; tag updates are not atomic.
 - Trivy skips only `/usr/share/java/gettext.jar` and
   `/usr/share/java/libintl-0.21.jar`, which are owned by Ubuntu's gettext

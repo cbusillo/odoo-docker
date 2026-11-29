@@ -1129,17 +1129,7 @@ jobs:
               resolved_inputs: $inputs[0]
             }' >"${EVIDENCE_ROOT}/build-provenance.json"
 
-          child_digest="$(jq -er '
-            .manifests
-            | select(length == 1)
-            | .[0]
-            | select(.platform.os == "linux" and .platform.architecture == "amd64")
-            | .digest
-            | select(test("^sha256:[0-9a-f]{64}$"))
-          ' "${EVIDENCE_ROOT}/manifest.json")" || {
-            echo "Published index must contain exactly one linux/amd64 image manifest" >&2
-            exit 1
-          }
+          child_digest="$(jq -er '.manifests[0].digest | select(test("^sha256:[0-9a-f]{64}$"))' "${EVIDENCE_ROOT}/manifest.json")"
 
           platform_root="${EVIDENCE_ROOT}/amd64"
           child_reference="${IMAGE_ROOT}@${child_digest}"

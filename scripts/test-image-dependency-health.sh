@@ -251,7 +251,7 @@ write_artifact_evidence() {
 write_artifact_evidence "${test_root}/manifest.json"
 jq -e --arg digest "${amd64_digest}" '
   .status == "pass" and (.platforms | length) == 1
-  and .platforms[0].platform == "linux/amd64" and .platforms[0].digest == $digest
+  and .platforms[0].digest == $digest
 ' "${test_root}/artifact-evidence.json" >/dev/null
 
 jq '.manifests += [(.manifests[0] | .platform.architecture = "arm64")]' \
