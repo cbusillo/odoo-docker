@@ -226,6 +226,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && rm -rf /var/lib/apt/lists/*
 
 RUN --mount=type=cache,target=/home/ubuntu/.cache/uv,uid=1000,gid=1000,sharing=locked \
+    --mount=type=bind,source=requirements-overrides-py315.txt,target=/tmp/requirements-overrides-py315.txt \
     install -d -o ubuntu -g ubuntu /opt/uv/python /venv /home/ubuntu/.cache/uv \
     && chown -R ubuntu:ubuntu /home/ubuntu/.cache/uv \
     && python_version="${PYTHON_VERSION:-$(python3 -c 'import json, sys; print(next(variant["python_version"] for variant in json.load(open("/odoo/image-variants.json")) if variant["series"] == sys.argv[1]))' "${ODOO_SOURCE_REF}")}" \
@@ -249,7 +250,10 @@ RUN --mount=type=cache,target=/home/ubuntu/.cache/uv,uid=1000,gid=1000,sharing=l
     && test -z "$(find "${base_scripts}" -maxdepth 1 -name 'pip*' -print -quit)" \
     && env -u VIRTUAL_ENV PYTHONDONTWRITEBYTECODE=1 "${base_python}" -c 'import importlib.util; assert importlib.util.find_spec("pip") is None; assert importlib.util.find_spec("ensurepip") is None' \
     && if [ -n "${RESOLVER_CUTOFF:-}" ]; then export UV_EXCLUDE_NEWER="${RESOLVER_CUTOFF}"; fi \
-    && case "${python_version}" in 3.14.*) export UV_OVERRIDE=/odoo/requirements-overrides.txt ;; esac \
+    && case "${python_version}" in \
+      3.14.*) export UV_OVERRIDE=/odoo/requirements-overrides.txt ;; \
+      3.15.*) export UV_OVERRIDE="/odoo/requirements-overrides.txt /tmp/requirements-overrides-py315.txt" ;; \
+    esac \
     && su -s /bin/bash ubuntu -c "uv pip install --python /venv/bin/python -r /odoo/requirements.txt" \
     && su -s /bin/bash ubuntu -c "uv pip install --python /venv/bin/python -r /odoo/requirements-overrides.txt" \
     && su -s /bin/bash ubuntu -c "uv pip install --python /venv/bin/python rlpycairo==0.4.0" \
