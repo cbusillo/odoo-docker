@@ -36,8 +36,8 @@ Both images default to the `ubuntu` user for compatibility with existing
 restore and SSH mount workflows.
 
 Each series in `image-variants.json` owns its Python patch version. Community
-20 uses Python 3.14. Only Community 20 runtime and devtools images are built. Builds and runtime
-smoke checks read the same selection. Local builds select it from
+20 uses Python 3.14. CI builds and publishes Community 20 runtime and devtools images for
+`linux/amd64`. Builds and runtime smoke checks read the same series selection. Local builds select it from
 `ODOO_SOURCE_REF`; `PYTHON_VERSION` can override it for an unpublished trial.
 
 ## Local Python Inspections
@@ -377,9 +377,9 @@ post-switch verification; HTTP 200 from liveness or `/web/health` is insufficien
   heads eligible for single-entry train reuse. They build each target
   once; matching tooling reuses the scan, while differing tooling scans that
   same image with its separately bound scanner profile and database. Both
-  evaluations must pass. Multi-architecture images are pushed first under a unique
-  `<alias-prefix>candidate-<run>-<repository-sha>-*` tag, then the exact registry manifest and
-  its `linux/amd64` and `linux/arm64` child digests are scanned. Stable, nightly,
+  evaluations must pass. Each image is pushed as an annotated OCI index under a unique
+  `<alias-prefix>candidate-<run>-<repository-sha>-*` tag. The workflow binds the
+  exact registry index digest to an absolute scan of its sole `linux/amd64` image digest. Stable, nightly,
   source `sha-*`, and validated `build-*` aliases move only after that evidence
   passes and each alias is verified against the scanned manifest digest. Each exact
   platform child also executes its existing runtime/devtools smoke script. Both
@@ -439,7 +439,7 @@ same verification gate.
   than 7 days while their builder holds more than 60 GB, so local BuildKit
   state stays warm without growing forever.
 
-This keeps the expensive multi-arch publish path warm on the self-hosted runner
+This keeps the publish builder warm on the self-hosted runner
 while still giving us a recoverable remote cache when a builder is recreated.
 
 The GHCR retention workflow keeps stable, nightly, and registry-cache tags,
@@ -544,7 +544,7 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
 - `bash scripts/test-image-dependency-health.sh` checks the scanner's
   `--skip-files` arguments without a Docker daemon, deterministic Trivy
   normalization, fail-closed provenance matching, regression policy, target
-  advisory handling, and multi-architecture artifact binding.
+  advisory handling, and amd64 artifact binding.
 - `scripts/test-odoo-bin-wrapper.sh` checks wrapper argument handling without a
   container build.
 - `scripts/smoke-runtime.sh <image-reference> [odoo-series]` checks the runtime

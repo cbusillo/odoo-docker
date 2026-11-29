@@ -414,33 +414,18 @@ def absolute_evaluation(snapshot: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def manifest_platforms(payload: Any) -> dict[str, str]:
-    if not isinstance(payload, dict):
-        raise ContractError("manifest index must be an object")
-    manifests = payload.get("manifests")
-    if not isinstance(manifests, list):
-        raise ContractError("manifest index does not contain manifests")
-    platforms: dict[str, str] = {}
-    for manifest in manifests:
-        if not isinstance(manifest, dict):
-            continue
-        platform = manifest.get("platform")
-        digest = manifest.get("digest")
-        if not isinstance(platform, dict) or not isinstance(digest, str):
-            continue
-        os_name = platform.get("os")
-        architecture = platform.get("architecture")
-        if os_name != "linux" or not isinstance(architecture, str):
-            continue
-        if architecture not in {"amd64", "arm64"}:
-            continue
-        key = f"{os_name}/{architecture}"
-        if not DIGEST_PATTERN.fullmatch(digest):
-            raise ContractError(f"manifest has invalid digest for {key}: {digest}")
-        if key in platforms:
-            raise ContractError(f"manifest has duplicate platform: {key}")
-        platforms[key] = digest
-    return platforms
+def amd64_manifest_digest(payload: Any) -> str:
+    manifests = payload.get("manifests") if isinstance(payload, dict) else None
+    if not isinstance(manifests, list) or len(manifests) != 1 or not isinstance(manifests[0], dict):
+        raise ContractError("published index must contain exactly one linux/amd64 image manifest")
+    entry = manifests[0]
+    platform = entry.get("platform")
+    if not isinstance(platform, dict) or (platform.get("os"), platform.get("architecture")) != ("linux", "amd64"):
+        raise ContractError("published manifest platform must be linux/amd64")
+    digest = entry.get("digest")
+    if not isinstance(digest, str) or not DIGEST_PATTERN.fullmatch(digest):
+        raise ContractError("published manifest has an invalid child digest")
+    return digest
 
 
 def build_artifact_evidence(args: argparse.Namespace) -> dict[str, Any]:
@@ -450,47 +435,12 @@ def build_artifact_evidence(args: argparse.Namespace) -> dict[str, Any]:
     manifest_sha256 = file_sha256(args.manifest_json)
     if args.parent_digest != f"sha256:{manifest_sha256}":
         raise ContractError("parent digest does not match the exact manifest index bytes")
-    platforms = manifest_platforms(manifest)
-    expected_platforms = {"linux/amd64", "linux/arm64"}
-    if set(platforms) != expected_platforms:
-        raise ContractError(
-            f"published manifest platforms must be exactly {sorted(expected_platforms)}; "
-            f"found {sorted(platforms)}"
-        )
-    snapshots: dict[str, dict[str, Any]] = {}
-    for assignment in args.platform_snapshot:
-        if "=" not in assignment:
-            raise ContractError("platform snapshot must use PLATFORM=PATH")
-        platform, path = assignment.split("=", 1)
-        if platform in snapshots:
-            raise ContractError(f"duplicate platform snapshot: {platform}")
-        snapshot = normalize_snapshot(read_json(path))
-        child_digest = platforms.get(platform)
-        if child_digest is None:
-            raise ContractError(f"snapshot platform is not present in manifest: {platform}")
-        scope = snapshot["provenance"]["scan_scope"]
-        if child_digest not in scope or platform not in scope:
-            raise ContractError(
-                f"snapshot scope does not bind {platform} to child digest {child_digest}: {scope}"
-            )
-        snapshots[platform] = {"path": path, "snapshot": snapshot}
-    if set(snapshots) != expected_platforms:
-        raise ContractError("artifact evidence requires amd64 and arm64 snapshots")
-    platform_evidence = []
-    status = "pass"
-    for platform in sorted(expected_platforms):
-        snapshot_entry = snapshots[platform]
-        evaluation = absolute_evaluation(snapshot_entry["snapshot"])
-        if evaluation["status"] != "pass":
-            status = "fail"
-        platform_evidence.append(
-            {
-                "platform": platform,
-                "digest": platforms[platform],
-                "snapshot_sha256": file_sha256(snapshot_entry["path"]),
-                "absolute_evaluation": evaluation,
-            }
-        )
+    child_digest = amd64_manifest_digest(manifest)
+    snapshot = normalize_snapshot(read_json(args.snapshot))
+    scope = snapshot["provenance"]["scan_scope"]
+    if child_digest not in scope or "linux/amd64" not in scope:
+        raise ContractError(f"snapshot scope does not bind linux/amd64 to child digest {child_digest}: {scope}")
+    evaluation = absolute_evaluation(snapshot)
     return {
         "schema_version": SCHEMA_VERSION,
         "repository": args.repository,
@@ -498,8 +448,15 @@ def build_artifact_evidence(args: argparse.Namespace) -> dict[str, Any]:
         "parent_digest": args.parent_digest,
         "manifest_sha256": manifest_sha256,
         "build_provenance_sha256": file_sha256(args.build_provenance),
-        "platforms": platform_evidence,
-        "status": status,
+        "platforms": [
+            {
+                "platform": "linux/amd64",
+                "digest": child_digest,
+                "snapshot_sha256": file_sha256(args.snapshot),
+                "absolute_evaluation": evaluation,
+            }
+        ],
+        "status": evaluation["status"],
     }
 
 
@@ -553,14 +510,14 @@ def build_parser() -> argparse.ArgumentParser:
     absolute_parser.set_defaults(handler=command_absolute)
 
     evidence_parser = subparsers.add_parser(
-        "artifact-evidence", help="Bind absolute platform scans to one manifest-list digest"
+        "artifact-evidence", help="Bind the absolute amd64 scan to the image index digest"
     )
     evidence_parser.add_argument("--repository", required=True)
     evidence_parser.add_argument("--image", required=True)
     evidence_parser.add_argument("--parent-digest", required=True)
     evidence_parser.add_argument("--manifest-json", required=True)
     evidence_parser.add_argument("--build-provenance", required=True)
-    evidence_parser.add_argument("--platform-snapshot", action="append", required=True)
+    evidence_parser.add_argument("--snapshot", required=True)
     evidence_parser.add_argument("--output", required=True)
     evidence_parser.set_defaults(handler=command_artifact_evidence)
     return parser
