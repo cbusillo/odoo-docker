@@ -503,6 +503,10 @@ in the Dockerfile. Renovate checks that image reference and the workflow
 actions weekly, waits 7 days after a release, and groups minor and patch updates
 into one pull request.
 
+Renovate also checks the `20.0` branch tips for the Dockerfile addon pins
+listed in `renovate.json` and groups their commit updates into a weekly pull
+request. Pins from unmerged upstream pull requests stay outside that list.
+
 ## Build
 
 ```bash

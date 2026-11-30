@@ -1,4 +1,23 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>cbusillo/odoo-devkit//renovate/default"]
+  "extends": ["github>cbusillo/odoo-devkit//renovate/default"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Dockerfile$/"],
+      "matchStrings": [
+        "(?m)^ARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_PRODUCT_ATTRIBUTE|OCA_SERVER_TOOLS)_REPOSITORY=(?<packageName>https://github\\.com/(?<depName>[\\w-]+/[\\w-]+)\\.git)\\r?\\nARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_PRODUCT_ATTRIBUTE|OCA_SERVER_TOOLS)_REV=(?<currentDigest>[a-f0-9]{40})\\r?$"
+      ],
+      "datasourceTemplate": "git-refs",
+      "currentValueTemplate": "20.0",
+      "versioningTemplate": "exact"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": ["git-refs"],
+      "matchManagers": ["custom.regex"],
+      "groupName": "Odoo addon pins"
+    }
+  ]
 }
