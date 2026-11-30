@@ -1,4 +1,53 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>cbusillo/odoo-devkit//renovate/default"]
+  "extends": ["github>cbusillo/odoo-devkit//renovate/default"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^dependency-refresh\\.txt$/"],
+      "matchStrings": ["^(?<currentValue>\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)\\s*$"],
+      "depNameTemplate": "Ubuntu Noble dependency refresh",
+      "datasourceTemplate": "custom.ubuntu-noble-dependency-refresh",
+      "versioningTemplate": "regex:^(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})T(?<build>\\d{2}):(?<revision>\\d{2}):\\d{2}Z$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^dependency-refresh\\.txt$/"],
+      "matchStrings": ["^(?<currentValue>\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)\\s*$"],
+      "depNameTemplate": "Ubuntu Noble security refresh",
+      "datasourceTemplate": "custom.ubuntu-noble-security-refresh",
+      "versioningTemplate": "regex:^(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})T(?<build>\\d{2}):(?<revision>\\d{2}):\\d{2}Z$"
+    }
+  ],
+  "customDatasources": {
+    "ubuntu-noble-dependency-refresh": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/cbusillo/odoo-docker/actions/workflows/build.yml/runs?per_page=100",
+      "transformTemplates": [
+        "($runs := workflow_runs; $prior := $match($runs[head_branch = \"renovate/ubuntu-noble-dependency-refresh\" and event = \"pull_request\"][0].display_title, /\\d{4}-\\d{2}-\\d{2}T00:00:00Z/).match; $version := $type($runs) = \"array\" and $count($runs[status = \"completed\"]) = $count($runs) ? $now(\"[Y0001]-[M01]-[D01]T00:00:00Z\") : $prior; {\"releases\": $exists($version) ? [{\"version\": $version}] : []})"
+      ]
+    },
+    "ubuntu-noble-security-refresh": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/cbusillo/odoo-docker/actions/artifacts?per_page=100",
+      "transformTemplates": [
+        "($pin := \"{{{currentValue}}}\"; $signal := \"-dependency-refresh-\" & $replace($pin, /[-:]/, \"\") & \"-\"; $request := $sort(artifacts[expired = false and $contains(name, $signal)].created_at)[0]; {\"releases\": [{\"version\": $exists($request) ? $request : $pin}]})"
+      ]
+    }
+  },
+  "packageRules": [
+    {
+      "matchDatasources": ["custom.ubuntu-noble-dependency-refresh"],
+      "groupName": "Ubuntu Noble dependency refresh",
+      "commitMessageExtra": "to {{{newValue}}}",
+      "schedule": ["* 0-4 * * *"],
+      "updateNotScheduled": false,
+      "minimumReleaseAge": null
+    },
+    {
+      "matchDatasources": ["custom.ubuntu-noble-security-refresh"],
+      "groupName": "Ubuntu Noble security refresh",
+      "schedule": ["at any time"],
+      "minimumReleaseAge": null,
+      "prPriority": 10
+    }
+  ]
 }
