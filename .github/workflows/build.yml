@@ -117,8 +117,14 @@ jobs:
         run: |
           set -euo pipefail
 
-          resolver_cutoff="$(date -u -d '24 hours ago' '+%Y-%m-%dT%H:00:00Z')"
-          apt_snapshot="$(date -u '+%Y%m%dT%H%M%SZ')"
+          dependency_snapshot="$(cat dependency-snapshot.txt)"
+          if [[ ! "${dependency_snapshot}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] \
+            || [[ "${dependency_snapshot}" > "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" ]]; then
+            echo "dependency-snapshot.txt must contain a UTC timestamp at or before the current time" >&2
+            exit 1
+          fi
+          apt_snapshot="$(date -u -d "${dependency_snapshot}" '+%Y%m%dT%H%M%SZ')"
+          resolver_cutoff="$(date -u -d "${dependency_snapshot} 24 hours ago" '+%Y-%m-%dT%H:00:00Z')"
           ubuntu_image="$(sed -n 's/^FROM \(ubuntu:noble@sha256:[0-9a-f]\{64\}\) AS runtime-system$/\1/p' Dockerfile)"
           trivy_image="${TRIVY_IMAGE}"
 
@@ -454,7 +460,6 @@ jobs:
           build-args: |
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
             APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
@@ -480,7 +485,6 @@ jobs:
           build-args: |
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
             APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
@@ -508,7 +512,6 @@ jobs:
           build-args: |
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
             APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
@@ -949,7 +952,6 @@ jobs:
           build-args: |
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
             APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
@@ -992,7 +994,6 @@ jobs:
           build-args: |
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
             APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
@@ -1035,7 +1036,6 @@ jobs:
           build-args: |
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
             APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}

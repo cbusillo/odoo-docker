@@ -101,7 +101,6 @@ RUN set -eux; \
 FROM ubuntu:noble@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 AS runtime-system
 ARG PYTHON_VERSION
 ARG ODOO_SOURCE_REF
-ARG APT_REFRESH_EPOCH=0
 ARG APT_SNAPSHOT
 ARG POSTGRESQL_CLIENT_VERSION
 ARG POSTGRESQL_CLIENT_COMMON_VERSION
@@ -134,8 +133,7 @@ RUN set -eux; \
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    echo "apt refresh epoch: ${APT_REFRESH_EPOCH}" \
-    && apt-get update \
+    apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
       ca-certificates \

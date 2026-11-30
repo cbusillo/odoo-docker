@@ -429,9 +429,9 @@ same verification gate.
 ## CI Cache Policy
 
 - Verify jobs run on the `chris-testing-build` self-hosted lane and reuse a
-  persistent per-runner Buildx builder for single-platform smoke images. Pull
-  request verification uses a per-run apt refresh epoch so Ubuntu package
-  layers are rehydrated for each verification run.
+  persistent per-runner Buildx builder for single-platform smoke images. The
+  tracked dependency snapshot keeps time-based package inputs stable across
+  runs so unchanged layers can be reused.
 - Publish jobs run on the `chris-testing-publish-cache` self-hosted lane and
   reuse a persistent per-runner Buildx builder, with GHCR registry cache as
   the portable fallback.
@@ -486,9 +486,15 @@ scheduled updates explicit.
 
 The Dockerfile pins artifact-affecting base and build images by digest, uses an
 exact uv-managed Python patch release, and accepts workflow-resolved Ubuntu
-snapshot, PostgreSQL package, and package-index cutoff inputs. CI pins and
-records the Ubuntu snapshot at input resolution time. Python and npm retain
-the 24-hour cooldown. Trivy snapshots
+snapshot, PostgreSQL package, and package-index cutoff inputs. CI reads the
+Ubuntu snapshot from [dependency-snapshot.txt](dependency-snapshot.txt) and
+sets the Python and npm cutoff to 24 hours earlier, rounded down to the hour.
+Refresh the timestamp in a pull request to pick up Ubuntu or Python/npm fixes.
+Refresh it alongside an Ubuntu base digest bump so apt sees the newer base
+image's package versions. Scheduled builds use the same pin. CI still resolves
+PostgreSQL versions and uses a fresh Trivy database for each run, so a newly
+fixed high or critical vulnerability can require a pin refresh before merging
+or publishing. Trivy snapshots
 record repository/source identity, producer and database revisions, scan scope,
 configuration hash, and platform. Publication evidence additionally records the
 exact manifest-list digest, platform child digests, and snapshot hashes.

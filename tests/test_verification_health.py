@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
@@ -14,6 +15,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())
 VARIANTS = json.loads((ROOT / "image-variants.json").read_text())
+DEPENDENCY_SNAPSHOT = "2025-01-01T12:34:56Z"
 
 
 def fake_tool(name: str, arguments: list[str]) -> int:
@@ -23,7 +25,13 @@ def fake_tool(name: str, arguments: list[str]) -> int:
             print(f"{hashlib.sha256(content).hexdigest()}  {path}")
         return 0
     if name == "date":
-        print("20000101T000000Z" if arguments[-1] == "+%Y%m%dT%H0000Z" else "2000-01-01T00:00:00Z")
+        now = os.environ["FAKE_NOW"]
+        expression = arguments[arguments.index("-d") + 1] if "-d" in arguments else now
+        timestamp = expression.removesuffix("24 hours ago").rstrip()
+        resolved = datetime.fromisoformat(timestamp or now)
+        if expression.endswith("24 hours ago"):
+            resolved -= timedelta(days=1)
+        print(resolved.strftime(arguments[-1].removeprefix("+")))
         return 0
     if name == "git":
         if arguments[0] == "show":
@@ -89,6 +97,7 @@ class VerificationHealthTest(unittest.TestCase):
         (self.baseline / "scripts").mkdir(parents=True)
         shutil.copy2(ROOT / "scripts/image-dependency-health.py", self.baseline / "scripts/image-dependency-health.py")
         shutil.copy2(ROOT / "Dockerfile", self.workspace / "Dockerfile")
+        (self.workspace / "dependency-snapshot.txt").write_text(f"{DEPENDENCY_SNAPSHOT}\n")
         for name in ("docker", "git", "date", "sha256sum"):
             path = self.bin / name
             path.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(__file__)} --fake-tool {name} "$@"\n')
@@ -111,6 +120,7 @@ class VerificationHealthTest(unittest.TestCase):
             DEPENDENCY_HEALTH_REPOSITORY="example/images",
             FAKE_BASE_IMAGE=self.image,
             FAKE_DOCKER_TRACE=str(self.root / "docker.jsonl"),
+            FAKE_NOW="2025-02-01T01:23:45Z",
             FAKE_SCAN_REPORT=json.dumps(report(vulnerable=False)),
         )
 
@@ -200,6 +210,18 @@ class VerificationHealthTest(unittest.TestCase):
         events = self.events()
         self.assertEqual([event["download"] for event in events if "download" in event], [self.image])
         self.assertEqual([event["scan"] for event in events if "scan" in event], [self.environment["IMAGE_REFERENCE"]])
+
+    def test_dependency_dates_follow_the_pin_across_runner_dates(self) -> None:
+        first = self.resolve()
+        self.environment["FAKE_NOW"] = "2025-02-02T23:45:01Z"
+        self.output.write_text("")
+        result = self.run_script(self.step("resolve_inputs", "inputs"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        second = dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+        self.assertEqual(first["apt_snapshot"], second["apt_snapshot"])
+        self.assertEqual(first["resolver_cutoff"], second["resolver_cutoff"])
+        self.assertEqual(second["apt_snapshot"], "20250101T123456Z")
+        self.assertEqual(second["resolver_cutoff"], "2024-12-31T12:00:00Z")
 
     def test_python_change_requires_absolute_gate(self) -> None:
         self.environment.update(
