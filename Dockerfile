@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.6
+# syntax=docker/dockerfile:1.29
 ARG ODOO_SOURCE_REPOSITORY=https://github.com/odoo/odoo.git
 ARG ODOO_SOURCE_REF=20.0
 ARG ODOO_SOURCE_REV
@@ -47,6 +47,8 @@ ARG OCA_KNOWLEDGE_REV=87b058922c0cf980ddfb4b6341f3de805a3ad476
 ARG OCA_KNOWLEDGE_MODULES="document_page document_knowledge"
 ARG OCA_PRODUCT_ATTRIBUTE_REPOSITORY=https://github.com/OCA/product-attribute.git
 ARG OCA_PRODUCT_ATTRIBUTE_REV=b0aa90757aea6057f764fb0938550b76a465a0a1
+ARG OCA_HELPDESK_REPOSITORY=https://github.com/OCA/helpdesk.git
+ARG OCA_HELPDESK_REV=32a12693e1a37ba37945873d20cf6a24e2a3cf4d
 ARG OCA_SERVER_TOOLS_REPOSITORY=https://github.com/OCA/server-tools.git
 ARG OCA_SERVER_TOOLS_REV=5c998f430dfdb9824e3d032b0cfe58cc914bcf81
 WORKDIR /source
@@ -71,6 +73,7 @@ RUN set -eux; \
       copy_pinned_modules "${OCA_KNOWLEDGE_REPOSITORY}" "${OCA_KNOWLEDGE_REV}" AGPL-3 "${OCA_KNOWLEDGE_MODULES}"; \
       copy_pinned_modules "${OCA_PRODUCT_ATTRIBUTE_REPOSITORY}" "${OCA_PRODUCT_ATTRIBUTE_REV}" AGPL-3 product_sequence; \
       git -C addons apply /patches/20.0-product-sequence-install.patch; \
+      copy_pinned_modules "${OCA_HELPDESK_REPOSITORY}" "${OCA_HELPDESK_REV}" AGPL-3 helpdesk_mgmt; \
       copy_pinned_modules "${OCA_SERVER_TOOLS_REPOSITORY}" "${OCA_SERVER_TOOLS_REV}" AGPL-3 auditlog; \
       git -C addons apply /patches/20.0-auditlog-snapshot.patch; \
     fi
@@ -97,7 +100,7 @@ RUN set -eux; \
       "https://github.com/wkhtmltopdf/packaging/releases/download/${WKHTMLTOPDF_VERSION}/wkhtmltox_${WKHTMLTOPDF_VERSION}.${WKHTMLTOPDF_TARGET}_${package_arch}.deb"; \
     echo "${checksum}  wkhtmltox.deb" | sha1sum -c -
 
-FROM ubuntu:noble@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 AS runtime-system
+FROM ubuntu:noble@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS runtime-system
 ENV DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -243,6 +246,17 @@ RUN --mount=type=cache,target=/home/ubuntu/.cache/uv,uid=1000,gid=1000,sharing=l
     && su -s /bin/bash ubuntu -c "uv pip install --python /venv/bin/python rlpycairo==0.4.0" \
     && su -s /bin/bash ubuntu -c "uv pip check --python /venv/bin/python"
 
+FROM runtime-pythondeps AS devtools-browser
+ARG PLAYWRIGHT_VERSION=1.59.1
+ARG RESOLVER_CUTOFF
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    export PLAYWRIGHT_BROWSERS_PATH=/ms-playwright; \
+    if [ -n "${RESOLVER_CUTOFF:-}" ]; then \
+      npx --yes --before="${RESOLVER_CUTOFF}" "playwright@${PLAYWRIGHT_VERSION}" install chromium --no-shell; \
+    else \
+      npx --yes "playwright@${PLAYWRIGHT_VERSION}" install chromium --no-shell; \
+    fi
+
 FROM runtime-system AS runtime
 
 COPY --from=runtime-pythondeps --chown=ubuntu:ubuntu /opt/uv/python/ /opt/uv/python/
@@ -293,8 +307,6 @@ USER ubuntu
 
 FROM runtime AS runtime-devtools
 USER root
-ARG PLAYWRIGHT_VERSION=1.59.1
-ARG RESOLVER_CUTOFF
 ARG NATIVE_BUILD_PACKAGES
 
 RUN chmod +x /usr/local/bin/configure-dev-addon-paths.sh \
@@ -303,7 +315,6 @@ RUN chmod +x /usr/local/bin/configure-dev-addon-paths.sh \
 RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,sharing=locked \
     --mount=type=cache,id=apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
     --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
-    --mount=type=cache,target=/root/.npm,sharing=locked \
     --mount=from=runtime-system,source=/etc/apt/sources.list.d/pgdg.list,target=/etc/apt/sources.list.d/pgdg.list \
     apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -327,13 +338,10 @@ RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,shari
       libxkbcommon0 \
       libxrandr2 \
       npm \
-      ripgrep \
-    && if [ -n "${RESOLVER_CUTOFF:-}" ]; then \
-      PLAYWRIGHT_BROWSERS_PATH=/ms-playwright npx --yes --before="${RESOLVER_CUTOFF}" "playwright@${PLAYWRIGHT_VERSION}" install chromium --no-shell; \
-    else \
-      PLAYWRIGHT_BROWSERS_PATH=/ms-playwright npx --yes "playwright@${PLAYWRIGHT_VERSION}" install chromium --no-shell; \
-    fi \
-    && chromium_path="$(find /ms-playwright -path '*/chrome-linux*/chrome' -type f | sort | head -n 1)" \
+      ripgrep
+
+COPY --link --from=devtools-browser /ms-playwright/ /ms-playwright/
+RUN chromium_path="$(find /ms-playwright -path '*/chrome-linux*/chrome' -type f | sort | head -n 1)" \
     && test -x "${chromium_path}" \
     && ln -sfn "${chromium_path}" /usr/local/bin/chromium-playwright \
     && /usr/local/bin/chromium-playwright --version

@@ -216,42 +216,49 @@ set -e
 grep -q 'scan_configuration_sha256' "${test_root}/mismatch-error.txt"
 
 amd64_digest="sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-arm64_digest="sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 cat >"${test_root}/manifest.json" <<EOF
 {
   "schemaVersion": 2,
   "manifests": [
-    {"digest": "${amd64_digest}", "platform": {"os": "linux", "architecture": "amd64"}},
-    {"digest": "${arm64_digest}", "platform": {"os": "linux", "architecture": "arm64"}}
+    {"digest": "${amd64_digest}", "platform": {"os": "linux", "architecture": "amd64"}}
   ]
 }
 EOF
-parent_digest="sha256:$(sha256sum "${test_root}/manifest.json" | awk '{print $1}')"
 cat >"${test_root}/build-provenance.json" <<'EOF'
-{"builder":"test","platforms":["linux/amd64","linux/arm64"]}
+{"builder":"test","platforms":["linux/amd64"]}
 EOF
 write_provenance "${test_root}/amd64-provenance.json" "${candidate_commit}" "" \
   "ghcr.io/cbusillo/odoo-docker@${amd64_digest}#linux/amd64"
-write_provenance "${test_root}/arm64-provenance.json" "${candidate_commit}" "" \
-  "ghcr.io/cbusillo/odoo-docker@${arm64_digest}#linux/arm64"
 write_report "${test_root}/clean.json"
-for platform in amd64 arm64; do
-  python3 "${tool}" snapshot \
-    --trivy-json "${test_root}/clean.json" \
-    --provenance "${test_root}/${platform}-provenance.json" \
-    --output "${test_root}/${platform}.json"
-done
-python3 "${tool}" artifact-evidence \
-  --repository cbusillo/odoo-docker \
-  --image ghcr.io/cbusillo/odoo-docker \
-  --parent-digest "${parent_digest}" \
-  --manifest-json "${test_root}/manifest.json" \
-  --build-provenance "${test_root}/build-provenance.json" \
-  --platform-snapshot "linux/amd64=${test_root}/amd64.json" \
-  --platform-snapshot "linux/arm64=${test_root}/arm64.json" \
-  --output "${test_root}/artifact-evidence.json"
-jq -e '.status == "pass" and (.platforms | length) == 2' \
-  "${test_root}/artifact-evidence.json" >/dev/null
+python3 "${tool}" snapshot \
+  --trivy-json "${test_root}/clean.json" \
+  --provenance "${test_root}/amd64-provenance.json" \
+  --output "${test_root}/amd64.json"
+
+write_artifact_evidence() {
+  local manifest="$1" parent_digest
+  parent_digest="sha256:$(sha256sum "${manifest}" | awk '{print $1}')"
+  python3 "${tool}" artifact-evidence \
+    --repository cbusillo/odoo-docker \
+    --image ghcr.io/cbusillo/odoo-docker \
+    --parent-digest "${parent_digest}" \
+    --manifest-json "${manifest}" \
+    --build-provenance "${test_root}/build-provenance.json" \
+    --snapshot "${test_root}/amd64.json" \
+    --output "${test_root}/artifact-evidence.json"
+}
+
+write_artifact_evidence "${test_root}/manifest.json"
+jq -e --arg digest "${amd64_digest}" '
+  .status == "pass" and (.platforms | length) == 1
+  and .platforms[0].digest == $digest
+' "${test_root}/artifact-evidence.json" >/dev/null
+
+jq '.manifests += [(.manifests[0] | .platform.architecture = "arm64")]' \
+  "${test_root}/manifest.json" > "${test_root}/extra-platform.json"
+extra_platform_status=0
+write_artifact_evidence "${test_root}/extra-platform.json" 2>"${test_root}/extra-platform-error.txt" || extra_platform_status=$?
+[[ "${extra_platform_status}" -eq 2 ]]
 
 uv run --no-project --with pyyaml python "${repo_root}/tests/test_verification_health.py"
 

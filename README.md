@@ -36,8 +36,8 @@ Both images default to the `ubuntu` user for compatibility with existing
 restore and SSH mount workflows.
 
 Each series in `image-variants.json` owns its Python patch version. Community
-20 uses Python 3.14. Only Community 20 runtime and devtools images are built. Builds and runtime
-smoke checks read the same selection. Local builds select it from
+20 uses Python 3.14. CI builds and publishes Community 20 runtime and devtools images for
+`linux/amd64`. Builds and runtime smoke checks read the same series selection. Local builds select it from
 `ODOO_SOURCE_REF`; `PYTHON_VERSION` can override it for an unpublished trial.
 
 ## Local Python Inspections
@@ -144,6 +144,11 @@ The 20.0 images also carry OCA Audit Log (`auditlog`, AGPL-3) from the
 subscribe audit rules for the models it chooses. Default database initialization
 leaves Audit Log uninstalled. The image applies the pending ORM writes before
 full audit snapshots using the [OCA correction](https://github.com/OCA/server-tools/pull/3718).
+
+The 20.0 images carry OCA Helpdesk (`helpdesk_mgmt`, AGPL-3) from the
+[20.0 migration PR](https://github.com/OCA/helpdesk/pull/1132), pinned by
+`OCA_HELPDESK_REV`. The module includes the customer ticket portal, and each
+product can install it explicitly.
 
 `launchplane_runtime_health` is loaded as a server-wide module by default. It
 exposes `GET /launchplane/health` with `auth="none"` and `save_session=False`
@@ -377,13 +382,12 @@ post-switch verification; HTTP 200 from liveness or `/web/health` is insufficien
   heads eligible for single-entry train reuse. They build each target
   once; matching tooling reuses the scan, while differing tooling scans that
   same image with its separately bound scanner profile and database. Both
-  evaluations must pass. Multi-architecture images are pushed first under a unique
-  `<alias-prefix>candidate-<run>-<repository-sha>-*` tag, then the exact registry manifest and
-  its `linux/amd64` and `linux/arm64` child digests are scanned. Stable, nightly,
-  source `sha-*`, and validated `build-*` aliases move only after that evidence
-  passes and each alias is verified against the scanned manifest digest. Each exact
-  platform child also executes its existing runtime/devtools smoke script. Both
-  targets must pass before either target starts alias promotion. Interrupted
+  evaluations must pass. Each image is pushed as an annotated OCI index under a unique
+  `<alias-prefix>candidate-<run>-<repository-sha>-*` tag. The workflow binds the
+  exact registry index digest to an absolute scan of its sole `linux/amd64` image.
+  The amd64 image also runs its runtime or devtools smoke script. Both targets
+  must pass before either starts promotion. Stable, nightly, source `sha-*`,
+  and validated `build-*` aliases are then verified against the scanned index digest. Interrupted
   registry updates can still leave a mixed pair; tag updates are not atomic.
 - Trivy skips only `/usr/share/java/gettext.jar` and
   `/usr/share/java/libintl-0.21.jar`, which are owned by Ubuntu's gettext
@@ -436,6 +440,10 @@ same verification gate.
   On amd64, builds use Princeton's signed Ubuntu archive and Canonical's
   dedicated security source. On arm64, Ubuntu Ports serves the regular and
   security pockets.
+- PR verification and non-main branch trials can reuse the Chromium and
+  FFmpeg layer across Odoo revisions when the package inputs and Playwright
+  pin match. The assembled devtools image checks Chromium against its system
+  libraries. AMD64 verification runs the database-bound browser smoke.
 - Publish jobs run on the `chris-testing-publish-cache` self-hosted lane and
   reuse a persistent per-runner Buildx builder, with GHCR registry cache as
   the portable fallback.
@@ -443,7 +451,7 @@ same verification gate.
   than 7 days while their builder holds more than 60 GB, so local BuildKit
   state stays warm without growing forever.
 
-This keeps the expensive multi-arch publish path warm on the self-hosted runner
+This keeps the publish builder warm on the self-hosted runner
 while still giving us a recoverable remote cache when a builder is recreated.
 
 The GHCR retention workflow keeps stable, nightly, and registry-cache tags,
@@ -533,6 +541,10 @@ in the Dockerfile. Renovate checks that image reference and the workflow
 actions weekly, waits 7 days after a release, and groups minor and patch updates
 into one pull request.
 
+Renovate also checks the `20.0` branch tips for the Dockerfile addon pins
+listed in `renovate.json` and groups their commit updates into a weekly pull
+request. Pins from unmerged upstream pull requests stay outside that list.
+
 ## Build
 
 ```bash
@@ -574,7 +586,7 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
 - `bash scripts/test-image-dependency-health.sh` checks the scanner's
   `--skip-files` arguments without a Docker daemon, deterministic Trivy
   normalization, fail-closed provenance matching, regression policy, target
-  advisory handling, and multi-architecture artifact binding.
+  advisory handling, and amd64 artifact binding.
 - `scripts/test-odoo-bin-wrapper.sh` checks wrapper argument handling without a
   container build.
 - `scripts/smoke-runtime.sh <image-reference> [odoo-series]` checks the runtime
@@ -598,6 +610,8 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   upstream test subscribes a rule and checks that a synthetic record is logged.
   A website layout edit checks that the assigned domain survives an asset refresh
   and that the view audit records the actor and both values.
+  When Helpdesk is packaged, the smoke also installs it and runs its upstream
+  Python tests, including the customer portal tests.
 - `scripts/smoke-readiness.sh <runtime-image> [browser-image]` creates a fresh
   Website database on a private internal Docker network, exercises Chromium and
   real page/asset preparation, and proves readiness failures. On Odoo 20 it

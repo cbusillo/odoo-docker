@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>cbusillo/odoo-devkit//renovate/default"],
+  "extends": ["github>cbusillo/.github//renovate/default"],
   "customManagers": [
     {
       "customType": "regex",
@@ -17,6 +17,16 @@
       "depNameTemplate": "Ubuntu Noble security refresh",
       "datasourceTemplate": "custom.ubuntu-noble-security-refresh",
       "versioningTemplate": "regex:^(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})T(?<build>\\d{2}):(?<revision>\\d{2}):\\d{2}Z$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Dockerfile$/"],
+      "matchStrings": [
+        "(?m)^ARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_PRODUCT_ATTRIBUTE|OCA_SERVER_TOOLS)_REPOSITORY=(?<packageName>https://github\\.com/(?<depName>[\\w-]+/[\\w-]+)\\.git)\\r?\\nARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_PRODUCT_ATTRIBUTE|OCA_SERVER_TOOLS)_REV=(?<currentDigest>[a-f0-9]{40})\\r?$"
+      ],
+      "datasourceTemplate": "git-refs",
+      "currentValueTemplate": "20.0",
+      "versioningTemplate": "exact"
     }
   ],
   "customDatasources": {
@@ -48,6 +58,11 @@
       "schedule": ["at any time"],
       "minimumReleaseAge": null,
       "prPriority": 10
+    },
+    {
+      "matchDatasources": ["git-refs"],
+      "matchManagers": ["custom.regex"],
+      "groupName": "Odoo addon pins"
     }
   ]
 }
