@@ -100,4 +100,8 @@ env -u VIRTUAL_ENV "${base_python}" -c "import importlib.util; assert importlib.
 ODOO_SOURCE_BIN=/bin/true ODOO_WRAPPER_PYTHON=/bin/echo /odoo/odoo-bin --stop-after-init | grep -F -- "--load=base,web,launchplane_runtime_health" >/dev/null
 ' smoke-runtime "${3:-runtime}"
 
+if [[ "${2:-}" == 20.0 && "${3:-runtime}" == runtime ]]; then
+  bash "${repo_root}/scripts/smoke-websocket.sh" "${image_reference}"
+fi
+
 echo "runtime smoke checks passed: ${image_reference}"

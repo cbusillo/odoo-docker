@@ -550,6 +550,8 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
 - `scripts/smoke-runtime.sh <image-reference> [odoo-series]` checks the runtime
   image helper contract and Odoo CLI availability. Supply the selected series
   to also verify the installed Odoo identity, as CI does for each matrix row.
+  On 20.0 runtime images it also verifies that the evented worker upgrades a
+  WebSocket and finishes teardown after the client disconnects.
 - `scripts/smoke-devtools.sh <image-reference> [odoo-series]` checks the runtime
   contract and selected series before checking the devtools image browser
   tooling and addon path setup.
