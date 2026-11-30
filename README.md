@@ -573,8 +573,8 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   upstream test subscribes a rule and checks that a synthetic record is logged.
   A website layout edit checks that the assigned domain survives an asset refresh
   and that the view audit records the actor and both values.
-  When Helpdesk is packaged, the smoke installs it on a separate database
-  and runs the upstream Python tests, including the customer portal tests.
+  When Helpdesk is packaged, the smoke also installs it and runs its upstream
+  Python tests, including the customer portal tests.
 - `scripts/smoke-readiness.sh <runtime-image> [browser-image]` creates a fresh
   Website database on a private internal Docker network, exercises Chromium and
   real page/asset preparation, and proves readiness failures. On Odoo 20 it
