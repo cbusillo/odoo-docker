@@ -90,7 +90,8 @@ jobs:
     permissions:
       contents: read
     outputs:
-      apt_snapshot: ${{ steps.inputs.outputs.apt_snapshot }}
+      apt_refresh_epoch: ${{ steps.inputs.outputs.apt_refresh_epoch }}
+      dependency_refresh: ${{ steps.inputs.outputs.dependency_refresh }}
       postgresql_client_common_version: ${{ steps.inputs.outputs.postgresql_client_common_version }}
       postgresql_client_version: ${{ steps.inputs.outputs.postgresql_client_version }}
       postgresql_libpq_version: ${{ steps.inputs.outputs.postgresql_libpq_version }}
@@ -117,13 +118,26 @@ jobs:
         run: |
           set -euo pipefail
 
-          resolver_cutoff="$(date -u -d '24 hours ago' '+%Y-%m-%dT%H:00:00Z')"
-          apt_snapshot="$(date -u '+%Y%m%dT%H%M%SZ')"
+          input_commit=HEAD
+          if [ -n "${BASELINE_COMMIT}" ]; then
+            git fetch --no-tags --depth 1 origin "${GITHUB_SHA}" "${BASELINE_COMMIT}"
+            input_commit="${GITHUB_SHA}"
+          fi
+          dependency_refresh="$(git show "${input_commit}:dependency-refresh.txt")"
+          if [[ ! "${dependency_refresh}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] \
+            || [[ "${dependency_refresh}" > "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" ]]; then
+            echo "dependency-refresh.txt must contain a UTC timestamp at or before the current time" >&2
+            exit 1
+          fi
+          apt_refresh_epoch="$(date -u -d "${dependency_refresh}" '+%Y%m%dT%H%M%SZ')"
+          if [[ "${GITHUB_REF}" == "refs/heads/main" && -z "${BASELINE_COMMIT}" ]]; then
+            apt_refresh_epoch="$(date -u '+%Y%m%dT%H%M%SZ')"
+          fi
+          resolver_cutoff="$(date -u -d "${dependency_refresh} 24 hours ago" '+%Y-%m-%dT%H:00:00Z')"
           ubuntu_image="$(sed -n 's/^FROM \(ubuntu:noble@sha256:[0-9a-f]\{64\}\) AS runtime-system$/\1/p' Dockerfile)"
           trivy_image="${TRIVY_IMAGE}"
 
           if [ -n "${BASELINE_COMMIT}" ]; then
-            git fetch --no-tags --depth 1 origin "${BASELINE_COMMIT}"
             if git cat-file -e "${BASELINE_COMMIT}:scripts/scan-image-dependencies.sh" 2>/dev/null \
               && ! git diff --quiet "${BASELINE_COMMIT}" HEAD -- \
                 .github/workflows/build.yml \
@@ -155,16 +169,14 @@ jobs:
               && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
           }
 
+          apt_sources_script="${RUNNER_TEMP}/configure-ubuntu-apt-sources.sh"
+          git show "${input_commit}:scripts/configure-ubuntu-apt-sources.sh" > "${apt_sources_script}"
           postgresql_versions="$(docker run --rm --platform linux/amd64 \
-            --env APT_SNAPSHOT="${apt_snapshot}" \
             --volume /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro \
+            --volume "${apt_sources_script}:/configure-ubuntu-apt-sources.sh:ro" \
             "${ubuntu_image}" \
             bash -euo pipefail -c '
-              snapshot_url="https://snapshot.ubuntu.com/ubuntu/${APT_SNAPSHOT}/"
-              sed -i \
-                -e "s|http:/[/]archive.ubuntu.com/ubuntu/|${snapshot_url}|g" \
-                -e "s|http:/[/]security.ubuntu.com/ubuntu/|${snapshot_url}|g" \
-                /etc/apt/sources.list.d/ubuntu.sources
+              bash /configure-ubuntu-apt-sources.sh
               apt-get update >/dev/null
               apt-get install -y --no-install-recommends curl >/dev/null
               curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
@@ -196,7 +208,8 @@ jobs:
 
           mkdir -p "${RUNNER_TEMP}/dependency-health-inputs"
           jq -cn \
-            --arg apt_snapshot "${apt_snapshot}" \
+            --arg apt_refresh_epoch "${apt_refresh_epoch}" \
+            --arg dependency_refresh "${dependency_refresh}" \
             --arg postgresql_client_common_version "${postgresql_client_common_version}" \
             --arg postgresql_client_version "${postgresql_client_version}" \
             --arg postgresql_libpq_version "${postgresql_libpq_version}" \
@@ -206,7 +219,8 @@ jobs:
             --arg trivy_image "${trivy_image}" \
             --arg trivy_version "${trivy_version}" \
             '{
-              apt_snapshot: $apt_snapshot,
+              apt_refresh_epoch: $apt_refresh_epoch,
+              dependency_refresh: $dependency_refresh,
               postgresql_packages: {
                 client: $postgresql_client_version,
                 client_common: $postgresql_client_common_version,
@@ -260,7 +274,8 @@ jobs:
           fi
 
           {
-            echo "apt_snapshot=${apt_snapshot}"
+            echo "apt_refresh_epoch=${apt_refresh_epoch}"
+            echo "dependency_refresh=${dependency_refresh}"
             echo "postgresql_client_common_version=${postgresql_client_common_version}"
             echo "postgresql_client_version=${postgresql_client_version}"
             echo "postgresql_libpq_version=${postgresql_libpq_version}"
@@ -338,7 +353,7 @@ jobs:
         run: |
           set -euo pipefail
           resolver_parity="false"
-          if grep -q '^ARG APT_SNAPSHOT$' "${BASELINE_ROOT}/Dockerfile" \
+          if grep -q '^ARG APT_REFRESH_EPOCH=' "${BASELINE_ROOT}/Dockerfile" \
             && grep -q '^ARG POSTGRESQL_CLIENT_VERSION$' "${BASELINE_ROOT}/Dockerfile" \
             && grep -q '^ARG POSTGRESQL_CLIENT_COMMON_VERSION$' "${BASELINE_ROOT}/Dockerfile" \
             && grep -q '^ARG POSTGRESQL_LIBPQ_VERSION$' "${BASELINE_ROOT}/Dockerfile" \
@@ -363,13 +378,12 @@ jobs:
 
           comparison_parity="false"
           resolver_contract="false"
-          if [ "$(grep -c '^ARG APT_SNAPSHOT$' "${BASELINE_ROOT}/Dockerfile")" -ge 2 ] \
+          if grep -q '^ARG APT_REFRESH_EPOCH=' "${BASELINE_ROOT}/Dockerfile" \
             && [ "$(grep -c '^ARG POSTGRESQL_CLIENT_VERSION$' "${BASELINE_ROOT}/Dockerfile")" -ge 2 ] \
             && [ "$(grep -c '^ARG POSTGRESQL_CLIENT_COMMON_VERSION$' "${BASELINE_ROOT}/Dockerfile")" -ge 2 ] \
             && [ "$(grep -c '^ARG POSTGRESQL_LIBPQ_VERSION$' "${BASELINE_ROOT}/Dockerfile")" -ge 2 ] \
             && [ "$(grep -c '^ARG RESOLVER_CUTOFF$' "${BASELINE_ROOT}/Dockerfile")" -ge 2 ] \
             && grep -q 'ubuntu:noble@sha256:' "${BASELINE_ROOT}/Dockerfile" \
-            && grep -Fq "snapshot.ubuntu.com/ubuntu/\${APT_SNAPSHOT}" "${BASELINE_ROOT}/Dockerfile" \
             && grep -q 'apt-archive.postgresql.org' "${BASELINE_ROOT}/Dockerfile" \
             && grep -q 'UV_EXCLUDE_NEWER' "${BASELINE_ROOT}/Dockerfile"; then
             resolver_contract="true"
@@ -454,8 +468,7 @@ jobs:
           build-args: |
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
-            APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
+            APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -480,8 +493,7 @@ jobs:
           build-args: |
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
-            APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
+            APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -508,8 +520,7 @@ jobs:
           build-args: |
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
-            APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
+            APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -553,6 +564,11 @@ jobs:
           set -euo pipefail
           evidence_root="${RUNNER_TEMP}/dependency-health-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ env.VARIANT_KEY }}"
           mkdir -p "${evidence_root}"
+          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then
+            docker run --rm --entrypoint cat "odoo-docker:verify-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ env.VARIANT_KEY }}" \
+              /opt/launchplane/ubuntu-packages.tsv > "${evidence_root}/ubuntu-packages.tsv"
+            test -s "${evidence_root}/ubuntu-packages.tsv"
+          fi
           baseline_dockerfile_sha256=""
           if [ "${RESOLVER_PARITY}" = "true" ]; then
             baseline_dockerfile_sha256="$(sha256sum "${BASELINE_ROOT}/Dockerfile" | awk '{print $1}')"
@@ -726,11 +742,27 @@ jobs:
           jq --arg series "${ODOO_SERIES}" --arg revision "${ODOO_SOURCE_REV}" --arg commit "${{ github.event.pull_request.head.sha || github.sha }}" --arg run_id "${GITHUB_RUN_ID}" --arg target "${{ matrix.target }}" --arg configuration "${{ needs.resolve_inputs.outputs.scan_configuration_sha256 }}" '.verification = {status: "pass", series: $series, odoo_source_revision: $revision, source_commit: $commit, run_id: $run_id, target: $target, scan_configuration_sha256: $configuration}' "${evidence_root}/build-provenance.json" > "${evidence_root}/build-provenance.checked.json"
           mv "${evidence_root}/build-provenance.checked.json" "${evidence_root}/build-provenance.json"
 
+      - name: Request a dependency refresh for a fixable blocking finding
+        id: dependency_refresh_request
+        if: failure() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+        env:
+          DEPENDENCY_REFRESH: ${{ needs.resolve_inputs.outputs.dependency_refresh }}
+          HEALTH_ROOT: ${{ runner.temp }}/dependency-health-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
+        run: |
+          set -euo pipefail
+          for evaluation in "${HEALTH_ROOT}/candidate-tooling/absolute.json" "${HEALTH_ROOT}/absolute.json"; do
+            if [ -f "${evaluation}" ] && jq -e '.status == "fail"' "${evaluation}" > /dev/null; then
+              refresh_pin="$(printf '%s' "${DEPENDENCY_REFRESH}" | tr -d ':-')"
+              echo "artifact_suffix=-dependency-refresh-${refresh_pin}-${GITHUB_RUN_ATTEMPT}" >> "${GITHUB_OUTPUT}"
+              break
+            fi
+          done
+
       - name: Upload verification dependency evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: dependency-health-verify-${{ env.VARIANT_KEY }}
+          name: dependency-health-verify-${{ env.VARIANT_KEY }}${{ steps.dependency_refresh_request.outputs.artifact_suffix }}
           path: ${{ runner.temp }}/dependency-health-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
           if-no-files-found: error
 
@@ -946,8 +978,7 @@ jobs:
             BUILDKIT_MULTI_PLATFORM=1
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
-            APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
+            APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -990,8 +1021,7 @@ jobs:
             BUILDKIT_MULTI_PLATFORM=1
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
-            APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
+            APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -1034,8 +1064,7 @@ jobs:
             BUILDKIT_MULTI_PLATFORM=1
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
-            APT_REFRESH_EPOCH=${{ github.run_id }}
-            APT_SNAPSHOT=${{ needs.resolve_inputs.outputs.apt_snapshot }}
+            APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -1105,6 +1134,7 @@ jobs:
           TRIVY_DB_SHA256: ${{ needs.resolve_inputs.outputs.trivy_db_sha256 }}
           TRIVY_IMAGE: ${{ needs.resolve_inputs.outputs.trivy_image }}
           TRIVY_VERSION: ${{ needs.resolve_inputs.outputs.trivy_version }}
+          SUFFIX: ${{ matrix.suffix }}
         run: |
           set -euo pipefail
 
@@ -1152,7 +1182,23 @@ jobs:
             printf '%s\n' "${child_reference}" > "${pulled_file}"
           fi
           docker pull --platform linux/amd64 "${child_reference}"
-          DOCKER_DEFAULT_PLATFORM=linux/amd64 bash "scripts/smoke-${{ matrix.suffix }}.sh" "${child_reference}" "${ODOO_SERIES}"
+          docker run --rm --platform linux/amd64 --entrypoint cat "${child_reference}" \
+            /opt/launchplane/ubuntu-packages.tsv > "${platform_root}/ubuntu-packages.tsv"
+          test -s "${platform_root}/ubuntu-packages.tsv"
+          export DOCKER_DEFAULT_PLATFORM=linux/amd64
+          bash "scripts/smoke-${SUFFIX}.sh" "${child_reference}" "${ODOO_SERIES}"
+          verified_packages="${RUNNER_TEMP}/verified-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${VARIANT_KEY}/dependency-health-verify-${VARIANT_KEY}/ubuntu-packages.tsv"
+          test -s "${verified_packages}"
+          if ! cmp -s "${verified_packages}" "${platform_root}/ubuntu-packages.tsv"; then
+            echo "Ubuntu package versions changed after verification; checking the published image"
+            if [ "${SUFFIX}" = "runtime" ]; then
+              bash scripts/smoke-db-init.sh "${child_reference}"
+              bash scripts/smoke-valuation.sh "${child_reference}"
+              bash scripts/test-downstream-helpers.sh "${child_reference}"
+            else
+              bash scripts/smoke-readiness.sh "${child_reference}" "${child_reference}"
+            fi
+          fi
 
           python3 scripts/image-dependency-health.py artifact-evidence \
             --repository "${GITHUB_REPOSITORY}" \
