@@ -11,7 +11,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 docker network create --internal "${network}" >/dev/null
-docker run -d --name "${network}-postgres" --network "${network}" --network-alias db \
+# PostgreSQL is a network peer and can use the runner's native platform.
+env -u DOCKER_DEFAULT_PLATFORM docker run -d --name "${network}-postgres" --network "${network}" --network-alias db \
     -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=isolated-fixture \
     ghcr.io/baosystems/postgis:17-3.5@sha256:75e3391d48e13538928fd26141b30f12c7587d937919c6656f3967f176af7701 >/dev/null
 
