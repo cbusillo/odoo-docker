@@ -35,9 +35,10 @@ tenant runtime deployment is owned by Launchplane.
 Both images default to the `ubuntu` user for compatibility with existing
 restore and SSH mount workflows.
 
-Each series in `image-variants.json` owns its Python patch version. Community
-20 uses Python 3.14. CI builds and publishes Community 20 runtime and devtools images for
-`linux/amd64`. Builds and runtime smoke checks read the same series selection. Local builds select it from
+Each series in `image-variants.json` owns its Python patch version.
+CI builds and publishes Community 20 runtime and devtools images for
+`linux/amd64`. Builds and runtime smoke checks read the same series selection.
+Local builds select it from
 `ODOO_SOURCE_REF`; `PYTHON_VERSION` can override it for an unpublished trial.
 
 ## Local Python Inspections
@@ -592,6 +593,8 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
 - `scripts/smoke-runtime.sh <image-reference> [odoo-series]` checks the runtime
   image helper contract and Odoo CLI availability. Supply the selected series
   to also verify the installed Odoo identity, as CI does for each matrix row.
+  On 20.0 runtime images it also verifies that the evented worker upgrades a
+  WebSocket and finishes teardown after the client disconnects.
 - `scripts/smoke-devtools.sh <image-reference> [odoo-series]` checks the runtime
   contract and selected series before checking the devtools image browser
   tooling and addon path setup.
@@ -645,9 +648,12 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   `scripts/check-requirements-overrides.py` reject removed upstream
   requirements, unexpected unpinned or ranged requirements, and upstream exact
   pins that make an override removable.
-  Python 3.14 applies these overrides during the first upstream install so
+  Python 3.14 and 3.15 apply these overrides during the first upstream install so
   libsass's fixed source builder is selected before the old builder can fail
-  on arm64. Python 3.13 retains its existing upstream-then-overrides install.
+  on arm64. Only Python 3.15 reads `requirements-overrides-py315.txt` during
+  installation. uv can replace upstream requirements even with inactive
+  override markers, so the gevent and psycopg2 pins live in that separate file.
+  Python 3.13 retains its existing upstream-then-overrides install.
   Override freshness checks evaluate markers for the selected Python version.
 - Neither the runtime virtual environment nor its uv-managed base interpreter
   under `/opt/uv/python` ships `pip` or `ensurepip`. Image builds and downstream
