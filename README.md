@@ -801,3 +801,27 @@ The Community 20 image uses the selected website’s native canonical URL as
 the default Open Graph URL. Sharing a configured homepage uses the same
 public URL as its canonical link, including Odoo’s language handling.
 The database-init smoke exercises the rendered homepage. [Native patch](patches/20.0-website-social-url.patch)
+
+## Security reporting
+
+Use the repository's [security policy](https://github.com/cbusillo/odoo-docker/security/policy) to report a vulnerability.
+
+Include the image tag or digest. Omit database dumps.
+
+### Supported versions
+
+Only the latest images built from `main` are supported. Fixes ship in new
+images built from `main`.
+
+### Scope
+
+Relevant reports include:
+
+- vulnerable or tampered packages added by this image's build;
+- unsafe image defaults, such as file permissions, users, or services;
+- the bundled Launchplane runtime health addon exposing data it should not;
+  and
+- build, registry, or GitHub Actions supply-chain problems.
+
+Problems in Odoo itself should go to Odoo S.A., and problems in the base
+OS packages should go to their upstream projects.
