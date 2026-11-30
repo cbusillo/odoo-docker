@@ -901,10 +901,6 @@ jobs:
             exit 1
           fi
 
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
-        with:
-          image: docker.io/tonistiigi/binfmt@sha256:d3b963f787999e6c0219a48dba02978769286ff61a5f4d26245cb6a6e5567ea3
-
       - id: setup_buildx_publish
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
         with:
@@ -965,7 +961,7 @@ jobs:
           target: ${{ matrix.target }}
           pull: true
           push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           tags: ${{ steps.tags.outputs.candidate }}
           cache-from: |
             type=registry,ref=ghcr.io/${{ github.repository }}:buildcache-${{ matrix.variant.alias_prefix }}${{ matrix.suffix }}
@@ -980,6 +976,7 @@ jobs:
           provenance: false
           sbom: false
           build-args: |
+            BUILDKIT_MULTI_PLATFORM=1
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
             APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
@@ -1009,7 +1006,7 @@ jobs:
           target: ${{ matrix.target }}
           pull: true
           push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           tags: ${{ steps.tags.outputs.candidate }}
           cache-to: ${{ steps.tags.outputs.cache_export }}
           outputs: type=image,oci-mediatypes=true
@@ -1022,6 +1019,7 @@ jobs:
           provenance: false
           sbom: false
           build-args: |
+            BUILDKIT_MULTI_PLATFORM=1
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
             APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
@@ -1050,7 +1048,7 @@ jobs:
           target: ${{ matrix.target }}
           pull: true
           push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           tags: ${{ steps.tags.outputs.candidate }}
           cache-from: |
             type=registry,ref=ghcr.io/${{ github.repository }}:buildcache-${{ matrix.variant.alias_prefix }}${{ matrix.suffix }}
@@ -1064,6 +1062,7 @@ jobs:
           provenance: false
           sbom: false
           build-args: |
+            BUILDKIT_MULTI_PLATFORM=1
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
             APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
@@ -1124,7 +1123,7 @@ jobs:
           echo "digest=${registry_digest}" >>"${GITHUB_OUTPUT}"
           echo "evidence_root=${evidence_root}" >>"${GITHUB_OUTPUT}"
 
-      - name: Scan exact published platform digests
+      - name: Scan the exact published amd64 digest
         env:
           DEPENDENCY_HEALTH_REPOSITORY: ${{ github.repository }}
           EVIDENCE_ROOT: ${{ steps.published.outputs.evidence_root }}
@@ -1153,7 +1152,7 @@ jobs:
               repository_commit: $repository_commit,
               odoo_source_revision: $odoo_source_revision,
               target: $target,
-              platforms: ["linux/amd64", "linux/arm64"],
+              platforms: ["linux/amd64"],
               manifest_digest: $manifest_digest,
               source_dockerfile_sha256: $source_dockerfile_sha256,
               buildx_version: $buildx_version,
@@ -1161,75 +1160,46 @@ jobs:
               resolved_inputs: $inputs[0]
             }' >"${EVIDENCE_ROOT}/build-provenance.json"
 
-          mapfile -t platform_rows < <(jq -er '
-            [.manifests[]
-              | select(.platform.os == "linux")
-              | select(.platform.architecture == "amd64" or .platform.architecture == "arm64")
-              | [(.platform.os + "/" + .platform.architecture), .digest]
-              | @tsv]
-            | sort
-            | .[]' "${EVIDENCE_ROOT}/manifest.json")
-          if [ "${#platform_rows[@]}" -ne 2 ]; then
-            echo "Published manifest must contain exactly amd64 and arm64 image manifests" >&2
-            exit 1
-          fi
+          child_digest="$(jq -er '.manifests[0].digest | select(test("^sha256:[0-9a-f]{64}$"))' "${EVIDENCE_ROOT}/manifest.json")"
 
-          platform_snapshot_arguments=()
-          pulled_file="${RUNNER_TEMP}/published-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ env.VARIANT_KEY }}-pulled.txt"
-          : > "${pulled_file}"
-          for row in "${platform_rows[@]}"; do
-            IFS=$'\t' read -r platform child_digest <<<"${row}"
-            case "${platform}" in
-              linux/amd64 | linux/arm64) ;;
-              *) echo "Unexpected published platform: ${platform}" >&2; exit 1 ;;
-            esac
-            if [[ ! "${child_digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-              echo "Invalid child digest for ${platform}: ${child_digest}" >&2
-              exit 1
-            fi
-            platform_name="${platform#linux/}"
-            platform_root="${EVIDENCE_ROOT}/${platform_name}"
-            child_reference="${IMAGE_ROOT}@${child_digest}"
-            scripts/scan-image-dependencies.sh \
-              "${child_reference}" \
-              "${GITHUB_SHA}" \
-              "" \
-              "${child_reference}#${platform}" \
-              remote \
-              "${platform_root}"
-            docker buildx imagetools inspect --raw "${child_reference}" > "${platform_root}/manifest.json"
-            jq -e --arg source "https://github.com/${GITHUB_REPOSITORY}" --arg revision "${GITHUB_SHA}" --arg series "${ODOO_SERIES}" --arg odoo_revision "${ODOO_SOURCE_REV}" '
-              .annotations["org.opencontainers.image.source"] == $source
-              and .annotations["org.opencontainers.image.revision"] == $revision
+          platform_root="${EVIDENCE_ROOT}/amd64"
+          child_reference="${IMAGE_ROOT}@${child_digest}"
+          scripts/scan-image-dependencies.sh \
+            "${child_reference}" \
+            "${GITHUB_SHA}" \
+            "" \
+            "${child_reference}#linux/amd64" \
+            remote \
+            "${platform_root}"
+          docker buildx imagetools inspect --raw "${child_reference}" > "${platform_root}/manifest.json"
+          jq -e --arg source "https://github.com/${GITHUB_REPOSITORY}" --arg revision "${GITHUB_SHA}" --arg series "${ODOO_SERIES}" --arg odoo_revision "${ODOO_SOURCE_REV}" '
+            .annotations["org.opencontainers.image.source"] == $source
+            and .annotations["org.opencontainers.image.revision"] == $revision
             and .annotations["io.github.cbusillo.odoo-series"] == $series
             and .annotations["io.github.cbusillo.odoo-source-revision"] == $odoo_revision
-            ' "${platform_root}/manifest.json" >/dev/null
-            if ! docker image inspect "${child_reference}" >/dev/null 2>&1; then
-              printf '%s\n' "${child_reference}" >> "${pulled_file}"
+          ' "${platform_root}/manifest.json" >/dev/null
+          pulled_file="${RUNNER_TEMP}/published-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ env.VARIANT_KEY }}-pulled.txt"
+          if ! docker image inspect "${child_reference}" >/dev/null 2>&1; then
+            printf '%s\n' "${child_reference}" > "${pulled_file}"
+          fi
+          docker pull --platform linux/amd64 "${child_reference}"
+          docker run --rm --platform linux/amd64 --entrypoint cat "${child_reference}" \
+            /opt/launchplane/ubuntu-packages.tsv > "${platform_root}/ubuntu-packages.tsv"
+          test -s "${platform_root}/ubuntu-packages.tsv"
+          export DOCKER_DEFAULT_PLATFORM=linux/amd64
+          bash "scripts/smoke-${SUFFIX}.sh" "${child_reference}" "${ODOO_SERIES}"
+          verified_packages="${RUNNER_TEMP}/verified-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${VARIANT_KEY}/dependency-health-verify-${VARIANT_KEY}/ubuntu-packages.tsv"
+          test -s "${verified_packages}"
+          if ! cmp -s "${verified_packages}" "${platform_root}/ubuntu-packages.tsv"; then
+            echo "Ubuntu package versions changed after verification; checking the published image"
+            if [ "${SUFFIX}" = "runtime" ]; then
+              bash scripts/smoke-db-init.sh "${child_reference}"
+              bash scripts/smoke-valuation.sh "${child_reference}"
+              bash scripts/test-downstream-helpers.sh "${child_reference}"
+            else
+              bash scripts/smoke-readiness.sh "${child_reference}" "${child_reference}"
             fi
-            docker pull --platform "${platform}" "${child_reference}"
-            docker run --rm --platform "${platform}" --entrypoint cat "${child_reference}" \
-              /opt/launchplane/ubuntu-packages.tsv > "${platform_root}/ubuntu-packages.tsv"
-            test -s "${platform_root}/ubuntu-packages.tsv"
-            DOCKER_DEFAULT_PLATFORM="${platform}" bash "scripts/smoke-${{ matrix.suffix }}.sh" "${child_reference}" "${ODOO_SERIES}"
-            if [ "${platform}" = "linux/amd64" ]; then
-              verified_packages="${RUNNER_TEMP}/verified-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${VARIANT_KEY}/dependency-health-verify-${VARIANT_KEY}/ubuntu-packages.tsv"
-              test -s "${verified_packages}"
-              if ! cmp -s "${verified_packages}" "${platform_root}/ubuntu-packages.tsv"; then
-                echo "Ubuntu package versions changed after verification; checking the published image"
-                if [ "${SUFFIX}" = "runtime" ]; then
-                  bash scripts/smoke-db-init.sh "${child_reference}"
-                  bash scripts/smoke-valuation.sh "${child_reference}"
-                  bash scripts/test-downstream-helpers.sh "${child_reference}"
-                else
-                  bash scripts/smoke-readiness.sh "${child_reference}" "${child_reference}"
-                fi
-              fi
-            fi
-            platform_snapshot_arguments+=(
-              --platform-snapshot "${platform}=${platform_root}/snapshot.json"
-            )
-          done
+          fi
 
           python3 scripts/image-dependency-health.py artifact-evidence \
             --repository "${GITHUB_REPOSITORY}" \
@@ -1237,7 +1207,7 @@ jobs:
             --parent-digest "${MANIFEST_DIGEST}" \
             --manifest-json "${EVIDENCE_ROOT}/manifest.json" \
             --build-provenance "${EVIDENCE_ROOT}/build-provenance.json" \
-            "${platform_snapshot_arguments[@]}" \
+            --snapshot "${platform_root}/snapshot.json" \
             --output "${EVIDENCE_ROOT}/artifact-evidence.json"
 
       - name: Record published digest
@@ -1280,9 +1250,8 @@ jobs:
           set -euo pipefail
           pulled_file="${RUNNER_TEMP}/published-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ env.VARIANT_KEY }}-pulled.txt"
           if [ -f "${pulled_file}" ]; then
-            while IFS= read -r reference; do
-              docker image rm "${reference}" || true
-            done < "${pulled_file}"
+            docker image rm "$(cat "${pulled_file}")" || true
+            rm -f "${pulled_file}"
           fi
           docker buildx prune \
             --builder "${{ steps.setup_buildx_publish.outputs.name }}" \
