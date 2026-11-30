@@ -145,6 +145,11 @@ subscribe audit rules for the models it chooses. Default database initialization
 leaves Audit Log uninstalled. The image applies the pending ORM writes before
 full audit snapshots using the [OCA correction](https://github.com/OCA/server-tools/pull/3718).
 
+The 20.0 images carry OCA Helpdesk (`helpdesk_mgmt`, AGPL-3) from the
+[20.0 migration PR](https://github.com/OCA/helpdesk/pull/1132), pinned by
+`OCA_HELPDESK_REV`. The module includes the customer ticket portal, and each
+product can install it explicitly.
+
 `launchplane_runtime_health` is loaded as a server-wide module by default. It
 exposes `GET /launchplane/health` with `auth="none"` and `save_session=False`
 so Launchplane can verify the exact runtime serving a public lane without
@@ -568,6 +573,8 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   upstream test subscribes a rule and checks that a synthetic record is logged.
   A website layout edit checks that the assigned domain survives an asset refresh
   and that the view audit records the actor and both values.
+  When Helpdesk is packaged, the smoke installs it on a separate database
+  and runs the upstream Python tests, including the customer portal tests.
 - `scripts/smoke-readiness.sh <runtime-image> [browser-image]` creates a fresh
   Website database on a private internal Docker network, exercises Chromium and
   real page/asset preparation, and proves readiness failures. On Odoo 20 it

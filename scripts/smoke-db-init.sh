@@ -11,6 +11,7 @@ odoo_container="${network_name}-odoo"
 shell_container="${network_name}-shell"
 db_name="odoo_smoke_${suffix//[^[:alnum:]]/_}"
 audit_db_name="odoo_audit_${suffix//[^[:alnum:]]/_}"
+helpdesk_db_name="odoo_helpdesk_${suffix//[^[:alnum:]]/_}"
 health_db_name="odoo_health_${suffix//[^[:alnum:]]/_}"
 db_user="odoo"
 community_modules="muk_web_theme document_page"
@@ -102,6 +103,21 @@ odoo-bin \
 if ! grep -Eq \"odoo[.]tests[.]result: 0 failed, 0 error[(]s[)] of [1-9][0-9]* tests when loading database '${db_name}'[[:space:]]*$\" /tmp/odoo-image-tests.log; then
   echo 'Expected a successful, nonempty upstream Odoo image test run' >&2
   exit 1
+fi
+if [[ -f /opt/launchplane/addons/helpdesk_mgmt/__manifest__.py ]]; then
+  odoo-bin \
+    -d '${helpdesk_db_name}' \
+    --init helpdesk_mgmt \
+    --test-tags /helpdesk_mgmt \
+    --without-demo \
+    --http-interface=127.0.0.1 \
+    --stop-after-init \
+    --log-level=warn \
+    --log-handler=odoo.tests:INFO 2>&1 | tee /tmp/odoo-helpdesk-tests.log
+  if ! grep -Eq \"odoo[.]tests[.]result: 0 failed, 0 error[(]s[)] of [1-9][0-9]* tests when loading database '${helpdesk_db_name}'[[:space:]]*$\" /tmp/odoo-helpdesk-tests.log; then
+    echo 'Expected a successful, nonempty Helpdesk test run' >&2
+    exit 1
+  fi
 fi
 if [[ -f /opt/launchplane/addons/auditlog/__manifest__.py ]]; then
   odoo-bin \
