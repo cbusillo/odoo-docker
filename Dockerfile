@@ -99,40 +99,25 @@ RUN set -eux; \
     echo "${checksum}  wkhtmltox.deb" | sha1sum -c -
 
 FROM ubuntu:noble@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 AS runtime-system
-ARG PYTHON_VERSION
-ARG ODOO_SOURCE_REF
 ARG APT_SNAPSHOT
-ARG POSTGRESQL_CLIENT_VERSION
-ARG POSTGRESQL_CLIENT_COMMON_VERSION
-ARG POSTGRESQL_LIBPQ_VERSION
 ENV DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 COPY --from=wkhtmltox /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
-RUN set -eux; \
-    sed -i \
-      -e 's|http:/[/]archive.ubuntu.com/ubuntu/|https://archive.ubuntu.com/ubuntu/|g' \
-      -e 's|http:/[/]security.ubuntu.com/ubuntu/|https://security.ubuntu.com/ubuntu/|g' \
-      -e 's|http:/[/]ports.ubuntu.com/ubuntu-ports/|https://ports.ubuntu.com/ubuntu-ports/|g' \
-      /etc/apt/sources.list.d/ubuntu.sources; \
+RUN --mount=type=bind,source=scripts/configure-ubuntu-apt-sources.sh,target=/tmp/configure-ubuntu-apt-sources.sh \
+    set -eux; \
+    bash /tmp/configure-ubuntu-apt-sources.sh "${APT_SNAPSHOT:+https://snapshot.ubuntu.com/ubuntu/${APT_SNAPSHOT}/}"; \
     printf '%s\n' \
       'Acquire::Retries "5";' \
       'Acquire::http::Timeout "30";' \
       'Acquire::https::Timeout "30";' \
       'APT::Update::Error-Mode "any";' \
-      > /etc/apt/apt.conf.d/80odoo-network-hardening; \
-    if [ -n "${APT_SNAPSHOT:-}" ]; then \
-      snapshot_url="https://snapshot.ubuntu.com/ubuntu/${APT_SNAPSHOT}/"; \
-      sed -i \
-        -e "s|https://archive.ubuntu.com/ubuntu/|${snapshot_url}|g" \
-        -e "s|https://security.ubuntu.com/ubuntu/|${snapshot_url}|g" \
-        -e "s|https://ports.ubuntu.com/ubuntu-ports/|${snapshot_url}|g" \
-        /etc/apt/sources.list.d/ubuntu.sources; \
-    fi
+      > /etc/apt/apt.conf.d/80odoo-network-hardening
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
     apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
@@ -161,16 +146,19 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       xfonts-75dpi \
       xfonts-base \
       xz-utils \
-      zlib1g \
-    && rm -rf /var/lib/apt/lists/*
+      zlib1g
 
 RUN curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
     -o /usr/share/keyrings/postgresql.asc \
     && echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt-archive.postgresql.org/pub/repos/apt noble-pgdg-archive main" \
       > /etc/apt/sources.list.d/pgdg.list
 
+ARG POSTGRESQL_CLIENT_VERSION
+ARG POSTGRESQL_CLIENT_COMMON_VERSION
+ARG POSTGRESQL_LIBPQ_VERSION
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
     apt-get update \
     && if [ -n "${POSTGRESQL_CLIENT_VERSION:-}" ] \
       && [ -n "${POSTGRESQL_CLIENT_COMMON_VERSION:-}" ] \
@@ -181,16 +169,15 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         "libpq5=${POSTGRESQL_LIBPQ_VERSION}"; \
     else \
       apt-get install -y --no-install-recommends postgresql-client-17; \
-    fi \
-    && rm -rf /var/lib/apt/lists/*
+    fi
 
 COPY --from=wkhtmltox /wkhtmltox/wkhtmltox.deb /tmp/wkhtmltox.deb
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
     apt-get update \
     && apt-get install -y --no-install-recommends /tmp/wkhtmltox.deb \
-    && rm -f /tmp/wkhtmltox.deb \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -f /tmp/wkhtmltox.deb
 
 RUN if ! id -u ubuntu >/dev/null 2>&1; then useradd --create-home --shell /bin/bash ubuntu; fi
 
@@ -207,11 +194,14 @@ ENV UV_PROJECT_ENVIRONMENT=/venv
 ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python
 
 FROM runtime-system AS runtime-pythondeps
+ARG PYTHON_VERSION
+ARG ODOO_SOURCE_REF
 ARG RESOLVER_CUTOFF
 ARG NATIVE_BUILD_PACKAGES
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
     --mount=type=cache,target=/root/.npm,sharing=locked \
     apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -220,8 +210,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       npm install --global --before="${RESOLVER_CUTOFF}" rtlcss@4.3.0; \
     else \
       npm install --global rtlcss@4.3.0; \
-    fi \
-    && rm -rf /var/lib/apt/lists/*
+    fi
 
 RUN --mount=type=cache,target=/home/ubuntu/.cache/uv,uid=1000,gid=1000,sharing=locked \
     install -d -o ubuntu -g ubuntu /opt/uv/python /venv /home/ubuntu/.cache/uv \
@@ -310,6 +299,7 @@ RUN chmod +x /usr/local/bin/configure-dev-addon-paths.sh \
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
     --mount=type=cache,target=/root/.npm,sharing=locked \
     --mount=from=runtime-system,source=/etc/apt/sources.list.d/pgdg.list,target=/etc/apt/sources.list.d/pgdg.list \
     apt-get update \
@@ -343,8 +333,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && chromium_path="$(find /ms-playwright -path '*/chrome-linux*/chrome' -type f | sort | head -n 1)" \
     && test -x "${chromium_path}" \
     && ln -sfn "${chromium_path}" /usr/local/bin/chromium-playwright \
-    && /usr/local/bin/chromium-playwright --version \
-    && rm -rf /var/lib/apt/lists/*
+    && /usr/local/bin/chromium-playwright --version
 
 ENV CHROME_BIN=/usr/local/bin/chromium-playwright
 USER ubuntu

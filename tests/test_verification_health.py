@@ -35,7 +35,14 @@ def fake_tool(name: str, arguments: list[str]) -> int:
         return 0
     if name == "git":
         if arguments[0] == "show":
-            print(f"  TRIVY_IMAGE: {os.environ['FAKE_BASE_IMAGE']}")
+            revision, _, path = arguments[1].partition(":")
+            if path == "dependency-snapshot.txt":
+                pin = os.environ.get("FAKE_MERGED_SNAPSHOT") if revision == os.environ["GITHUB_SHA"] else None
+                print(pin or (Path(os.environ["GITHUB_WORKSPACE"]) / path).read_text().strip())
+            elif path == "scripts/configure-ubuntu-apt-sources.sh":
+                print((ROOT / path).read_text())
+            else:
+                print(f"  TRIVY_IMAGE: {os.environ['FAKE_BASE_IMAGE']}")
             return 0
         if arguments[0] in {"fetch", "cat-file"}:
             return 0
@@ -112,6 +119,8 @@ class VerificationHealthTest(unittest.TestCase):
             os.environ,
             PATH=f"{self.bin}:{os.environ['PATH']}",
             GITHUB_WORKSPACE=str(self.workspace),
+            GITHUB_REF="refs/pull/1/merge",
+            GITHUB_SHA="3" * 40,
             RUNNER_TEMP=str(self.runner),
             GITHUB_OUTPUT=str(self.output),
             TRIVY_IMAGE=self.image,
@@ -222,6 +231,31 @@ class VerificationHealthTest(unittest.TestCase):
         self.assertEqual(first["resolver_cutoff"], second["resolver_cutoff"])
         self.assertEqual(second["apt_snapshot"], "20250101T123456Z")
         self.assertEqual(second["resolver_cutoff"], "2024-12-31T12:00:00Z")
+
+    def test_default_branch_publication_resolves_current_dependencies(self) -> None:
+        self.environment.update(GITHUB_REF="refs/heads/main", BASELINE_COMMIT="")
+        outputs = self.resolve()
+        self.assertEqual(outputs["apt_snapshot"], "20250201T012345Z")
+        self.assertEqual(outputs["resolver_cutoff"], "2025-01-31T01:00:00Z")
+
+    def test_pull_request_uses_the_effective_merged_pin(self) -> None:
+        self.environment["FAKE_MERGED_SNAPSHOT"] = "2025-01-02T00:00:00Z"
+        outputs = self.resolve()
+        self.assertEqual(outputs["apt_snapshot"], "20250102T000000Z")
+
+    def test_refresh_signal_requires_a_blocking_scan_evaluation(self) -> None:
+        outputs = self.resolve()
+        self.environment.update(APT_SNAPSHOT=outputs["apt_snapshot"], GITHUB_RUN_ATTEMPT="1")
+        evaluation = Path(self.environment["HEALTH_ROOT"]) / "absolute.json"
+        evaluation.parent.mkdir()
+        for status, expected in (("fail", True), ("pass", False)):
+            with self.subTest(status=status):
+                evaluation.write_text(json.dumps({"status": status}))
+                self.output.write_text("")
+                result = self.run_script(self.step("verify", "snapshot_refresh"))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                signal = f"artifact_suffix=-snapshot-refresh-{outputs['apt_snapshot']}-1"
+                self.assertEqual(self.output.read_text().strip(), signal if expected else "")
 
     def test_python_change_requires_absolute_gate(self) -> None:
         self.environment.update(

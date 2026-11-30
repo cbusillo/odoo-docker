@@ -430,8 +430,12 @@ same verification gate.
 
 - Verify jobs run on the `chris-testing-build` self-hosted lane and reuse a
   persistent per-runner Buildx builder for single-platform smoke images. The
-  tracked dependency snapshot keeps time-based package inputs stable across
-  runs so unchanged layers can be reused.
+  tracked dependency snapshot keeps the Ubuntu date and language-package
+  cutoff stable for PRs and branch trials. When layers rebuild, the builder
+  keeps signed apt indexes and downloaded archives in its cache mounts.
+  The regular Ubuntu archive serves the immutable Noble release pocket.
+  Updates, backports and security still use the timestamped Ubuntu Snapshot
+  service.
 - Publish jobs run on the `chris-testing-publish-cache` self-hosted lane and
   reuse a persistent per-runner Buildx builder, with GHCR registry cache as
   the portable fallback.
@@ -486,15 +490,29 @@ scheduled updates explicit.
 
 The Dockerfile pins artifact-affecting base and build images by digest, uses an
 exact uv-managed Python patch release, and accepts workflow-resolved Ubuntu
-snapshot, PostgreSQL package, and package-index cutoff inputs. CI reads the
-Ubuntu snapshot from [dependency-snapshot.txt](dependency-snapshot.txt) and
-sets the Python and npm cutoff to 24 hours earlier, rounded down to the hour.
-Refresh the timestamp in a pull request to pick up Ubuntu or Python/npm fixes.
-Refresh it alongside an Ubuntu base digest bump so apt sees the newer base
-image's package versions. Scheduled builds use the same pin. CI still resolves
-PostgreSQL versions and uses a fresh Trivy database for each run, so a newly
-fixed high or critical vulnerability can require a pin refresh before merging
-or publishing. Trivy snapshots
+snapshot, PostgreSQL package, and package-index cutoff inputs. PR verification
+reads [dependency-snapshot.txt](dependency-snapshot.txt) from the PR merge ref,
+so existing PRs pick up a pin refresh on their next build. Task-branch trials
+read the pin from their branch.
+On main, each merge, scheduled build, and dispatch still resolves the current
+Ubuntu snapshot for both verification and publication. An Ubuntu fix can reach
+the published image on the first successful main build after the fix appears
+in the snapshot service, as before. Both paths set the Python and npm cutoff
+to 24 hours before their snapshot, rounded down to the hour.
+
+Renovate can propose a snapshot PR from midnight through 4:59 AM ET each day
+when the repository's image workflow has no pending or running jobs. The PR
+goes through normal verification and the checked Ready handoff to the merge
+train. When a fixable high or critical issue blocks PR or main verification,
+the Trivy evidence artifact names the tracked snapshot. If that
+snapshot is still pinned on main, Renovate can propose the first such
+artifact's timestamp on its next lookup, outside the overnight window too.
+The existing gates still block the finding, and Renovate's polling controls
+when an urgent PR opens. A newer Ubuntu base digest can also carry a pin bump
+in its normal PR.
+
+CI resolves PostgreSQL versions and uses a fresh Trivy database for each run.
+Trivy snapshots
 record repository/source identity, producer and database revisions, scan scope,
 configuration hash, and platform. Publication evidence additionally records the
 exact manifest-list digest, platform child digests, and snapshot hashes.
