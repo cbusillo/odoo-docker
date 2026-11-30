@@ -13,7 +13,7 @@ db_name="odoo_smoke_${suffix//[^[:alnum:]]/_}"
 audit_db_name="odoo_audit_${suffix//[^[:alnum:]]/_}"
 health_db_name="odoo_health_${suffix//[^[:alnum:]]/_}"
 db_user="odoo"
-community_modules="muk_web_theme document_page"
+community_modules="muk_web_theme document_page helpdesk_mgmt"
 db_password=$'synthetic smoke password $ # \\ \' " %'
 
 cleanup() {
@@ -78,6 +78,7 @@ docker run --rm -i \
 	"${image_reference}" -lc "
 set -euo pipefail
 init_modules=base,launchplane_runtime_health
+test_tags=/base:TestImage,/base:TestIrAttachment.test_10_image_autoresize
 # Install the image's community addons where present, so a pin that no longer
 # loads on this Odoo source fails here.
 for community_module in ${community_modules}; do
@@ -85,6 +86,9 @@ for community_module in ${community_modules}; do
     init_modules=\"\${init_modules},\${community_module}\"
   fi
 done
+if [[ -f /opt/launchplane/addons/helpdesk_mgmt/__manifest__.py ]]; then
+  test_tags+=,/helpdesk_mgmt
+fi
 if [[ -f /opt/launchplane/addons/product_sequence/__manifest__.py ]]; then
   init_modules+=,product
 fi
@@ -93,14 +97,20 @@ printf '[options]\ndb_password = stale-config-password\n' > /volumes/config/_gen
 odoo-bin \
   -d '${db_name}' \
   --init \"\${init_modules}\" \
-  --test-tags /base:TestImage,/base:TestIrAttachment.test_10_image_autoresize \
+  --test-tags \"\${test_tags}\" \
   --without-demo \
   --http-interface=127.0.0.1 \
   --stop-after-init \
   --log-level=warn \
-  --log-handler=odoo.tests:INFO 2>&1 | tee /tmp/odoo-image-tests.log
+  --log-handler=odoo.tests:INFO \
+  --log-handler=odoo.addons.helpdesk_mgmt.tests:INFO 2>&1 | tee /tmp/odoo-image-tests.log
 if ! grep -Eq \"odoo[.]tests[.]result: 0 failed, 0 error[(]s[)] of [1-9][0-9]* tests when loading database '${db_name}'[[:space:]]*$\" /tmp/odoo-image-tests.log; then
   echo 'Expected a successful, nonempty upstream Odoo image test run' >&2
+  exit 1
+fi
+if [[ -f /opt/launchplane/addons/helpdesk_mgmt/__manifest__.py ]] && \
+  ! grep -Eq 'odoo[.]addons[.]helpdesk_mgmt[.]tests[.]test_helpdesk_portal: Starting ' /tmp/odoo-image-tests.log; then
+  echo 'Expected the upstream Helpdesk portal tests to run' >&2
   exit 1
 fi
 if [[ -f /opt/launchplane/addons/auditlog/__manifest__.py ]]; then
