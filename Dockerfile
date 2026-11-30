@@ -3,7 +3,6 @@ ARG ODOO_SOURCE_REPOSITORY=https://github.com/odoo/odoo.git
 ARG ODOO_SOURCE_REF=20.0
 ARG ODOO_SOURCE_REV
 ARG PYTHON_VERSION
-ARG APT_SNAPSHOT
 ARG POSTGRESQL_CLIENT_VERSION
 ARG POSTGRESQL_CLIENT_COMMON_VERSION
 ARG POSTGRESQL_LIBPQ_VERSION
@@ -99,7 +98,6 @@ RUN set -eux; \
     echo "${checksum}  wkhtmltox.deb" | sha1sum -c -
 
 FROM ubuntu:noble@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 AS runtime-system
-ARG APT_SNAPSHOT
 ENV DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -107,7 +105,7 @@ COPY --from=wkhtmltox /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certi
 
 RUN --mount=type=bind,source=scripts/configure-ubuntu-apt-sources.sh,target=/tmp/configure-ubuntu-apt-sources.sh \
     set -eux; \
-    bash /tmp/configure-ubuntu-apt-sources.sh "${APT_SNAPSHOT:-}"; \
+    bash /tmp/configure-ubuntu-apt-sources.sh; \
     printf '%s\n' \
       'Acquire::Retries "5";' \
       'Acquire::http::Timeout "30";' \
@@ -115,10 +113,13 @@ RUN --mount=type=bind,source=scripts/configure-ubuntu-apt-sources.sh,target=/tmp
       'APT::Update::Error-Mode "any";' \
       > /etc/apt/apt.conf.d/80odoo-network-hardening
 
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+ARG APT_REFRESH_EPOCH=0
+ARG TARGETARCH
+RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
     --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
-    apt-get update \
+    printf 'Ubuntu apt refresh epoch: %s\n' "${APT_REFRESH_EPOCH}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
       ca-certificates \
@@ -156,8 +157,8 @@ RUN curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
 ARG POSTGRESQL_CLIENT_VERSION
 ARG POSTGRESQL_CLIENT_COMMON_VERSION
 ARG POSTGRESQL_LIBPQ_VERSION
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
     --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
     apt-get update \
     && if [ -n "${POSTGRESQL_CLIENT_VERSION:-}" ] \
@@ -172,8 +173,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     fi
 
 COPY --from=wkhtmltox /wkhtmltox/wkhtmltox.deb /tmp/wkhtmltox.deb
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
     --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
     apt-get update \
     && apt-get install -y --no-install-recommends /tmp/wkhtmltox.deb \
@@ -199,8 +200,8 @@ ARG ODOO_SOURCE_REF
 ARG RESOLVER_CUTOFF
 ARG NATIVE_BUILD_PACKAGES
 
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
     --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
     --mount=type=cache,target=/root/.npm,sharing=locked \
     apt-get update \
@@ -279,6 +280,8 @@ RUN install -d -o ubuntu -g ubuntu /opt/runtime /opt/project /opt/project/addons
     && su -s /bin/bash ubuntu -c "printf '[options]\n' > /volumes/config/_generated.conf"
 
 RUN ln -sf /etc/ssl/certs/ca-certificates.crt /usr/lib/ssl/cert.pem
+RUN --mount=type=bind,source=scripts/list-ubuntu-packages.sh,target=/tmp/list-ubuntu-packages.sh \
+    bash /tmp/list-ubuntu-packages.sh > /opt/launchplane/ubuntu-packages.tsv
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 ENV ODOO_RC=/volumes/config/_generated.conf
 ENV ODOO_ADDONS_PATH=/opt/project/addons,/opt/extra_addons,/opt/launchplane/addons,/odoo/addons,/odoo/odoo/addons
@@ -297,8 +300,8 @@ ARG NATIVE_BUILD_PACKAGES
 RUN chmod +x /usr/local/bin/configure-dev-addon-paths.sh \
     && /usr/local/bin/configure-dev-addon-paths.sh
 
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
     --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
     --mount=type=cache,target=/root/.npm,sharing=locked \
     --mount=from=runtime-system,source=/etc/apt/sources.list.d/pgdg.list,target=/etc/apt/sources.list.d/pgdg.list \
@@ -334,6 +337,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && test -x "${chromium_path}" \
     && ln -sfn "${chromium_path}" /usr/local/bin/chromium-playwright \
     && /usr/local/bin/chromium-playwright --version
+
+RUN --mount=type=bind,source=scripts/list-ubuntu-packages.sh,target=/tmp/list-ubuntu-packages.sh \
+    bash /tmp/list-ubuntu-packages.sh > /opt/launchplane/ubuntu-packages.tsv
 
 ENV CHROME_BIN=/usr/local/bin/chromium-playwright
 USER ubuntu

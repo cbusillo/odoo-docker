@@ -15,7 +15,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())
 VARIANTS = json.loads((ROOT / "image-variants.json").read_text())
-DEPENDENCY_SNAPSHOT = "2025-01-01T12:34:56Z"
+DEPENDENCY_REFRESH = "2025-01-01T12:34:56Z"
 
 
 def fake_tool(name: str, arguments: list[str]) -> int:
@@ -36,8 +36,8 @@ def fake_tool(name: str, arguments: list[str]) -> int:
     if name == "git":
         if arguments[0] == "show":
             revision, _, path = arguments[1].partition(":")
-            if path == "dependency-snapshot.txt":
-                pin = os.environ.get("FAKE_MERGED_SNAPSHOT") if revision == os.environ["GITHUB_SHA"] else None
+            if path == "dependency-refresh.txt":
+                pin = os.environ.get("FAKE_MERGED_REFRESH") if revision == os.environ["GITHUB_SHA"] else None
                 print(pin or (Path(os.environ["GITHUB_WORKSPACE"]) / path).read_text().strip())
             elif path == "scripts/configure-ubuntu-apt-sources.sh":
                 print((ROOT / path).read_text())
@@ -104,7 +104,7 @@ class VerificationHealthTest(unittest.TestCase):
         (self.baseline / "scripts").mkdir(parents=True)
         shutil.copy2(ROOT / "scripts/image-dependency-health.py", self.baseline / "scripts/image-dependency-health.py")
         shutil.copy2(ROOT / "Dockerfile", self.workspace / "Dockerfile")
-        (self.workspace / "dependency-snapshot.txt").write_text(f"{DEPENDENCY_SNAPSHOT}\n")
+        (self.workspace / "dependency-refresh.txt").write_text(f"{DEPENDENCY_REFRESH}\n")
         for name in ("docker", "git", "date", "sha256sum"):
             path = self.bin / name
             path.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(__file__)} --fake-tool {name} "$@"\n')
@@ -227,37 +227,38 @@ class VerificationHealthTest(unittest.TestCase):
         result = self.run_script(self.step("resolve_inputs", "inputs"))
         self.assertEqual(result.returncode, 0, result.stderr)
         second = dict(line.split("=", 1) for line in self.output.read_text().splitlines())
-        self.assertEqual(first["apt_snapshot"], second["apt_snapshot"])
+        self.assertEqual(first["apt_refresh_epoch"], second["apt_refresh_epoch"])
         self.assertEqual(first["resolver_cutoff"], second["resolver_cutoff"])
-        self.assertEqual(second["apt_snapshot"], "20250101T123456Z")
+        self.assertEqual(second["apt_refresh_epoch"], "20250101T123456Z")
         self.assertEqual(second["resolver_cutoff"], "2024-12-31T12:00:00Z")
 
     def test_default_branch_publication_resolves_current_dependencies(self) -> None:
         self.environment.update(GITHUB_REF="refs/heads/main", BASELINE_COMMIT="")
         outputs = self.resolve()
-        self.assertEqual(outputs["apt_snapshot"], "20250201T012345Z")
-        self.assertEqual(outputs["resolver_cutoff"], "2025-01-31T01:00:00Z")
+        self.assertEqual(outputs["apt_refresh_epoch"], "20250201T012345Z")
+        self.assertEqual(outputs["resolver_cutoff"], "2024-12-31T12:00:00Z")
 
     def test_pull_request_uses_the_effective_merged_pin(self) -> None:
-        self.environment["FAKE_MERGED_SNAPSHOT"] = "2025-01-02T00:00:00Z"
+        self.environment["FAKE_MERGED_REFRESH"] = "2025-01-02T00:00:00Z"
         outputs = self.resolve()
-        self.assertEqual(outputs["apt_snapshot"], "20250102T000000Z")
+        self.assertEqual(outputs["apt_refresh_epoch"], "20250102T000000Z")
 
     def test_refresh_signal_requires_a_blocking_scan_evaluation(self) -> None:
+        self.environment.update(GITHUB_REF="refs/heads/main", BASELINE_COMMIT="")
         outputs = self.resolve()
-        self.environment.update(APT_SNAPSHOT=outputs["apt_snapshot"], GITHUB_RUN_ATTEMPT="1")
+        self.environment.update(DEPENDENCY_REFRESH=outputs["dependency_refresh"], GITHUB_RUN_ATTEMPT="1")
         evaluation = Path(self.environment["HEALTH_ROOT"]) / "absolute.json"
         evaluation.parent.mkdir()
         for status, expected in (("fail", True), ("pass", False)):
             with self.subTest(status=status):
                 evaluation.write_text(json.dumps({"status": status}))
                 self.output.write_text("")
-                result = self.run_script(self.step("verify", "snapshot_refresh"))
+                result = self.run_script(self.step("verify", "dependency_refresh_request"))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 signal = self.output.read_text().strip()
                 self.assertEqual(bool(signal), expected)
                 if expected:
-                    self.assertIn(outputs["apt_snapshot"], signal)
+                    self.assertIn(outputs["dependency_refresh"].replace("-", "").replace(":", ""), signal)
 
     def test_python_change_requires_absolute_gate(self) -> None:
         self.environment.update(
@@ -265,12 +266,7 @@ class VerificationHealthTest(unittest.TestCase):
             ODOO_SERIES=VARIANTS[0]["series"],
             PYTHON_VERSION=VARIANTS[0]["python_version"],
         )
-        for name in (
-            "Dockerfile",
-            ".github/workflows/build.yml",
-            "scripts/configure-ubuntu-apt-sources.sh",
-            "scripts/scan-image-dependencies.sh",
-        ):
+        for name in ("Dockerfile", ".github/workflows/build.yml", "scripts/scan-image-dependencies.sh"):
             for checkout in (self.baseline, self.workspace):
                 target = checkout / name
                 target.parent.mkdir(parents=True, exist_ok=True)

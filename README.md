@@ -362,7 +362,7 @@ post-switch verification; HTTP 200 from liveness or `/web/health` is insufficien
 - Every run builds test images first and executes smoke checks.
   Each declared series resolves its own exact Odoo revision and verifies both
   runtime targets. Smoke tests check the actual installed Odoo series.
-- Pull-request builds resolve one Ubuntu snapshot, exact PostgreSQL package set,
+- Pull-request builds resolve one apt refresh date, exact PostgreSQL package set,
   Python/npm cutoff, scanner image, and Trivy database for the comparison.
   Exact base and head commits use those same inputs. The merge gate blocks
   introduced or worsened high/critical findings without blaming a pull request
@@ -430,13 +430,12 @@ same verification gate.
 
 - Verify jobs run on the `chris-testing-build` self-hosted lane and reuse a
   persistent per-runner Buildx builder for single-platform smoke images. The
-  tracked dependency snapshot keeps the Ubuntu date and language-package
+  tracked dependency refresh keeps the apt refresh key and language-package
   cutoff stable for PRs and branch trials. When layers rebuild, the builder
   keeps signed apt indexes and downloaded archives in its cache mounts.
-  The regular Ubuntu archive serves the immutable Noble release pocket.
-  Updates, backports and security read their signed indexes from Ubuntu
-  Snapshot. APT tries the regular Ubuntu mirrors for the exact package files
-  selected by those indexes and falls back to Snapshot if a file is absent.
+  On amd64, builds use Princeton's signed Ubuntu archive and Canonical's
+  dedicated security source. On arm64, Ubuntu Ports serves the regular and
+  security pockets.
 - Publish jobs run on the `chris-testing-publish-cache` self-hosted lane and
   reuse a persistent per-runner Buildx builder, with GHCR registry cache as
   the portable fallback.
@@ -490,23 +489,22 @@ that exact revision into its builds. This gives repeatable artifacts per run and
 scheduled updates explicit.
 
 The Dockerfile pins artifact-affecting base and build images by digest, uses an
-exact uv-managed Python patch release, and accepts workflow-resolved Ubuntu
-snapshot, PostgreSQL package, and package-index cutoff inputs. PR verification
-reads [dependency-snapshot.txt](dependency-snapshot.txt) from the PR merge ref,
+exact uv-managed Python patch release, and accepts workflow-resolved apt
+refresh, PostgreSQL package, and package-index cutoff inputs. PR verification
+reads [dependency-refresh.txt](dependency-refresh.txt) from the PR merge ref,
 so existing PRs pick up a pin refresh on their next build. Task-branch trials
-read the pin from their branch.
-On main, each merge, scheduled build, and dispatch still resolves the current
-Ubuntu snapshot for both verification and publication. An Ubuntu fix can reach
-the published image on the first successful main build after the fix appears
-in the snapshot service, as before. Both paths set the Python and npm cutoff
-to 24 hours before their snapshot, rounded down to the hour.
+read the pin from their branch. On main, each merge, scheduled build, and
+dispatch refreshes apt against the current archive for verification and
+publication. An Ubuntu fix can reach the first successful main build after
+it appears in the archive. The Python and npm cutoff is 24 hours before the
+tracked refresh date, rounded down to the hour.
 
-Renovate can propose a snapshot PR from midnight through 4:59 AM ET each day
+Renovate can propose a refresh PR from midnight through 4:59 AM ET each day
 when the repository's image workflow has no pending or running jobs. The PR
 goes through normal verification and the checked Ready handoff to the merge
 train. When a fixable high or critical issue blocks PR or main verification,
-the Trivy evidence artifact names the tracked snapshot. If that
-snapshot is still pinned on main, Renovate can propose the first such
+the Trivy evidence artifact names the tracked refresh date. If that
+date is still pinned on main, Renovate can propose the first such
 artifact's timestamp on its next lookup, outside the overnight window too.
 The existing gates still block the finding, and Renovate's polling controls
 when an urgent PR opens. A newer Ubuntu base digest can also carry a pin bump
@@ -517,6 +515,13 @@ Trivy snapshots
 record repository/source identity, producer and database revisions, scan scope,
 configuration hash, and platform. Publication evidence additionally records the
 exact manifest-list digest, platform child digests, and snapshot hashes.
+Each published image contains its installed Debian package inventory at
+`/opt/launchplane/ubuntu-packages.tsv` with package, architecture and exact
+version columns. CI exports the file for each platform alongside its
+digest-bound publication evidence. If the live archive changes the installed
+Ubuntu package set after verification, the published amd64 digest runs the
+full verification smokes before promotion. A published digest identifies the exact
+artifact even as the regular archive continues to update.
 
 Published image indexes and manifests also carry the image repository and exact
 producer commit in OCI source/revision annotations. Unlike config labels, these
