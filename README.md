@@ -434,8 +434,9 @@ same verification gate.
   cutoff stable for PRs and branch trials. When layers rebuild, the builder
   keeps signed apt indexes and downloaded archives in its cache mounts.
   The regular Ubuntu archive serves the immutable Noble release pocket.
-  Updates, backports and security still use the timestamped Ubuntu Snapshot
-  service.
+  Updates, backports and security read their signed indexes from Ubuntu
+  Snapshot. APT tries the regular Ubuntu mirrors for the exact package files
+  selected by those indexes and falls back to Snapshot if a file is absent.
 - Publish jobs run on the `chris-testing-publish-cache` self-hosted lane and
   reuse a persistent per-runner Buildx builder, with GHCR registry cache as
   the portable fallback.

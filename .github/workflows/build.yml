@@ -177,7 +177,7 @@ jobs:
             --volume "${apt_sources_script}:/configure-ubuntu-apt-sources.sh:ro" \
             "${ubuntu_image}" \
             bash -euo pipefail -c '
-              bash /configure-ubuntu-apt-sources.sh "https://snapshot.ubuntu.com/ubuntu/${APT_SNAPSHOT}/"
+              bash /configure-ubuntu-apt-sources.sh "${APT_SNAPSHOT}"
               apt-get update >/dev/null
               apt-get install -y --no-install-recommends curl >/dev/null
               curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
@@ -382,7 +382,9 @@ jobs:
             && [ "$(grep -c '^ARG POSTGRESQL_LIBPQ_VERSION$' "${BASELINE_ROOT}/Dockerfile")" -ge 2 ] \
             && [ "$(grep -c '^ARG RESOLVER_CUTOFF$' "${BASELINE_ROOT}/Dockerfile")" -ge 2 ] \
             && grep -q 'ubuntu:noble@sha256:' "${BASELINE_ROOT}/Dockerfile" \
-            && grep -Fq "snapshot.ubuntu.com/ubuntu/\${APT_SNAPSHOT}" "${BASELINE_ROOT}/Dockerfile" \
+            && { grep -Fq "snapshot.ubuntu.com/ubuntu/\${APT_SNAPSHOT}" "${BASELINE_ROOT}/Dockerfile" \
+              || { grep -Fq 'configure-ubuntu-apt-sources.sh' "${BASELINE_ROOT}/Dockerfile" \
+                && grep -Fq 'https://snapshot.ubuntu.com/ubuntu/' "${BASELINE_ROOT}/scripts/configure-ubuntu-apt-sources.sh"; }; } \
             && grep -q 'apt-archive.postgresql.org' "${BASELINE_ROOT}/Dockerfile" \
             && grep -q 'UV_EXCLUDE_NEWER' "${BASELINE_ROOT}/Dockerfile"; then
             resolver_contract="true"

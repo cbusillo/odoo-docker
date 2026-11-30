@@ -107,7 +107,7 @@ COPY --from=wkhtmltox /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certi
 
 RUN --mount=type=bind,source=scripts/configure-ubuntu-apt-sources.sh,target=/tmp/configure-ubuntu-apt-sources.sh \
     set -eux; \
-    bash /tmp/configure-ubuntu-apt-sources.sh "${APT_SNAPSHOT:+https://snapshot.ubuntu.com/ubuntu/${APT_SNAPSHOT}/}"; \
+    bash /tmp/configure-ubuntu-apt-sources.sh "${APT_SNAPSHOT:-}"; \
     printf '%s\n' \
       'Acquire::Retries "5";' \
       'Acquire::http::Timeout "30";' \

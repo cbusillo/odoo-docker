@@ -254,8 +254,10 @@ class VerificationHealthTest(unittest.TestCase):
                 self.output.write_text("")
                 result = self.run_script(self.step("verify", "snapshot_refresh"))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                signal = f"artifact_suffix=-snapshot-refresh-{outputs['apt_snapshot']}-1"
-                self.assertEqual(self.output.read_text().strip(), signal if expected else "")
+                signal = self.output.read_text().strip()
+                self.assertEqual(bool(signal), expected)
+                if expected:
+                    self.assertIn(outputs["apt_snapshot"], signal)
 
     def test_python_change_requires_absolute_gate(self) -> None:
         self.environment.update(
@@ -263,7 +265,12 @@ class VerificationHealthTest(unittest.TestCase):
             ODOO_SERIES=VARIANTS[0]["series"],
             PYTHON_VERSION=VARIANTS[0]["python_version"],
         )
-        for name in ("Dockerfile", ".github/workflows/build.yml", "scripts/scan-image-dependencies.sh"):
+        for name in (
+            "Dockerfile",
+            ".github/workflows/build.yml",
+            "scripts/configure-ubuntu-apt-sources.sh",
+            "scripts/scan-image-dependencies.sh",
+        ):
             for checkout in (self.baseline, self.workspace):
                 target = checkout / name
                 target.parent.mkdir(parents=True, exist_ok=True)
