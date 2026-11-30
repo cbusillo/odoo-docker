@@ -245,6 +245,7 @@ RUN --mount=type=cache,target=/home/ubuntu/.cache/uv,uid=1000,gid=1000,sharing=l
 
 FROM runtime-pythondeps AS devtools-browser
 ARG PLAYWRIGHT_VERSION=1.59.1
+ARG RESOLVER_CUTOFF
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     export PLAYWRIGHT_BROWSERS_PATH=/ms-playwright; \
     if [ -n "${RESOLVER_CUTOFF:-}" ]; then \
