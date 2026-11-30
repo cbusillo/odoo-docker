@@ -441,6 +441,10 @@ same verification gate.
   On amd64, builds use Princeton's signed Ubuntu archive and Canonical's
   dedicated security source. On arm64, Ubuntu Ports serves the regular and
   security pockets.
+- PR verification and non-main branch trials can reuse the Chromium and
+  FFmpeg layer across Odoo revisions when the package inputs and Playwright
+  pin match. The assembled devtools image checks Chromium against its system
+  libraries. AMD64 verification runs the database-bound browser smoke.
 - Publish jobs run on the `chris-testing-publish-cache` self-hosted lane and
   reuse a persistent per-runner Buildx builder, with GHCR registry cache as
   the portable fallback.

@@ -246,6 +246,17 @@ RUN --mount=type=cache,target=/home/ubuntu/.cache/uv,uid=1000,gid=1000,sharing=l
     && su -s /bin/bash ubuntu -c "uv pip install --python /venv/bin/python rlpycairo==0.4.0" \
     && su -s /bin/bash ubuntu -c "uv pip check --python /venv/bin/python"
 
+FROM runtime-pythondeps AS devtools-browser
+ARG PLAYWRIGHT_VERSION=1.59.1
+ARG RESOLVER_CUTOFF
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    export PLAYWRIGHT_BROWSERS_PATH=/ms-playwright; \
+    if [ -n "${RESOLVER_CUTOFF:-}" ]; then \
+      npx --yes --before="${RESOLVER_CUTOFF}" "playwright@${PLAYWRIGHT_VERSION}" install chromium --no-shell; \
+    else \
+      npx --yes "playwright@${PLAYWRIGHT_VERSION}" install chromium --no-shell; \
+    fi
+
 FROM runtime-system AS runtime
 
 COPY --from=runtime-pythondeps --chown=ubuntu:ubuntu /opt/uv/python/ /opt/uv/python/
@@ -296,8 +307,6 @@ USER ubuntu
 
 FROM runtime AS runtime-devtools
 USER root
-ARG PLAYWRIGHT_VERSION=1.59.1
-ARG RESOLVER_CUTOFF
 ARG NATIVE_BUILD_PACKAGES
 
 RUN chmod +x /usr/local/bin/configure-dev-addon-paths.sh \
@@ -306,7 +315,6 @@ RUN chmod +x /usr/local/bin/configure-dev-addon-paths.sh \
 RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,sharing=locked \
     --mount=type=cache,id=apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
     --mount=type=bind,source=apt-build-cache.conf,target=/etc/apt/apt.conf.d/docker-clean \
-    --mount=type=cache,target=/root/.npm,sharing=locked \
     --mount=from=runtime-system,source=/etc/apt/sources.list.d/pgdg.list,target=/etc/apt/sources.list.d/pgdg.list \
     apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -330,13 +338,10 @@ RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,shari
       libxkbcommon0 \
       libxrandr2 \
       npm \
-      ripgrep \
-    && if [ -n "${RESOLVER_CUTOFF:-}" ]; then \
-      PLAYWRIGHT_BROWSERS_PATH=/ms-playwright npx --yes --before="${RESOLVER_CUTOFF}" "playwright@${PLAYWRIGHT_VERSION}" install chromium --no-shell; \
-    else \
-      PLAYWRIGHT_BROWSERS_PATH=/ms-playwright npx --yes "playwright@${PLAYWRIGHT_VERSION}" install chromium --no-shell; \
-    fi \
-    && chromium_path="$(find /ms-playwright -path '*/chrome-linux*/chrome' -type f | sort | head -n 1)" \
+      ripgrep
+
+COPY --link --from=devtools-browser /ms-playwright/ /ms-playwright/
+RUN chromium_path="$(find /ms-playwright -path '*/chrome-linux*/chrome' -type f | sort | head -n 1)" \
     && test -x "${chromium_path}" \
     && ln -sfn "${chromium_path}" /usr/local/bin/chromium-playwright \
     && /usr/local/bin/chromium-playwright --version
