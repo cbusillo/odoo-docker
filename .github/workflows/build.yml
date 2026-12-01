@@ -1295,5 +1295,4 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Promote checked image pair
-        id: promote_aliases
         run: python3 scripts/promote-published-images.py "${RUNNER_TEMP}/published-digests/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/${ODOO_SERIES}" --series "${ODOO_SERIES}" --odoo-source-revision "${ODOO_SOURCE_REV}"

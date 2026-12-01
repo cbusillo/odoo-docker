@@ -417,9 +417,8 @@ post-switch verification; HTTP 200 from liveness or `/web/health` is insufficien
   other qualified pair from progressing. Published evidence uploads precede
   the digest records that permit alias promotion. Index and platform annotations
   bind the series and Odoo revision; promotion checks them and alias readback.
-- Enterprise follow-up builds are retired. Existing older images remain available
-  for migration and rollback until all tenants complete their Community 20 cutovers.
-  Base-image publication does not deploy tenants or accept a production release.
+- Base-image publication does not deploy tenants or accept a production release.
+  Older series tags remain available for migration and rollback.
 - `pull_request` runs verify-only (no image publishing) and reports one stable
   `image-verification` merge gate after lint, source resolution, override
   validation inside each selected series, all supported image builds, smoke tests,

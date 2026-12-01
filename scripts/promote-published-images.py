@@ -18,7 +18,6 @@ class ImageVariant:
     series: str
     python_version: str
     alias_prefix: str
-    enterprise_followup: bool
 
 
 @dataclass(frozen=True)
@@ -33,17 +32,15 @@ def read_variants(path: Path) -> list[ImageVariant]:
         raise ValueError("Image variants must be a nonempty list")
     variants = []
     for record in records:
-        if not isinstance(record, dict) or set(record) != {"series", "python_version", "alias_prefix", "enterprise_followup"}:
+        if not isinstance(record, dict) or set(record) != {"series", "python_version", "alias_prefix"}:
             raise ValueError("Invalid image variant")
         series = record["series"]
         if not isinstance(series, str) or not re.fullmatch(r"[1-9][0-9]*\.[0-9]+", series):
             raise ValueError("Invalid Odoo series")
         if not isinstance(record["python_version"], str) or not re.fullmatch(r"3\.[0-9]+\.[0-9]+", record["python_version"]):
             raise ValueError("Invalid Python version")
-        if record["alias_prefix"] not in ("", f"{series}-") or type(record["enterprise_followup"]) is not bool:
+        if record["alias_prefix"] not in ("", f"{series}-"):
             raise ValueError("Invalid image variant namespace")
-        if record["enterprise_followup"] and record["alias_prefix"]:
-            raise ValueError("Enterprise follow-up requires the legacy namespace")
         variants.append(ImageVariant(**record))
     if len({variant.series for variant in variants}) != len(variants) or sum(not variant.alias_prefix for variant in variants) > 1:
         raise ValueError("Image variants require unique series and at most one legacy namespace")
@@ -174,11 +171,6 @@ def promote(repository: str, directory: Path, order: int, variant: ImageVariant,
     for target, aliases in selected.items():
         for alias in aliases:
             inspect_order(alias, variant, digests[target], source_revision)
-    delivered["dispatch"] = variant.enterprise_followup and (
-        delivered.get("stable", False)
-        or delivered.get("nightly", False)
-        or ("stable" not in families and "nightly" not in families and delivered.get("source", False))
-    )
     return Promotion(delivered, digests)
 
 
@@ -192,13 +184,9 @@ def main() -> None:
     variant = next((variant for variant in variants if variant.series == arguments.series), None)
     if variant is None:
         parser.error("Unsupported Odoo series")
+        return
     order = parse_order(os.environ["GITHUB_RUN_NUMBER"])
-    result = promote(os.environ["GITHUB_REPOSITORY"], arguments.directory, order, variant, arguments.odoo_source_revision)
-    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
-        for family in ("stable", "nightly", "dispatch"):
-            output.write(f"{family}={str(result.delivered.get(family, False)).lower()}\n")
-        for target, digest in result.digests.items():
-            output.write(f"{target}_digest={digest}\n")
+    promote(os.environ["GITHUB_REPOSITORY"], arguments.directory, order, variant, arguments.odoo_source_revision)
 
 
 if __name__ == "__main__":

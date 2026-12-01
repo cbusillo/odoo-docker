@@ -25,7 +25,7 @@ promotion = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(promotion)
 ROOT = "ghcr.io/example/images"
 VARIANTS = promotion.read_variants(HELPER_PATH.parents[1] / "image-variants.json")
-LEGACY = promotion.ImageVariant("99.0", "3.13.0", "", True)
+LEGACY = promotion.ImageVariant("99.0", "3.13.0", "")
 SOURCE_REVISION = "a" * 40
 
 
@@ -109,9 +109,8 @@ class PublicationPromotionTest(unittest.TestCase):
     def promote(self) -> dict[str, bool]:
         return promotion.promote("example/images", self.path, 20, LEGACY, SOURCE_REVISION).delivered
 
-    def test_publishes_complete_checked_pairs_and_dispatches(self) -> None:
-        result = self.promote()
-        self.assertTrue(result["dispatch"])
+    def test_publishes_complete_checked_pairs(self) -> None:
+        self.promote()
         for target, digest in self.digests.items():
             for tag in (LEGACY.series, "sha-a", "nightly", "nightly-20261025"):
                 self.assertEqual(self.registry.aliases[f"{ROOT}:{tag}-{target}"], digest)
@@ -189,17 +188,6 @@ class PublicationPromotionTest(unittest.TestCase):
         with patch_attr(promotion, "run_command", side_effect=corrupt_alias), self.assertRaises(ValueError):
             self.promote()
 
-    def test_superseded_stable_does_not_dispatch_old_bases_as_a_source_only_run(self) -> None:
-        for target in promotion.TARGETS:
-            path = self.path / f"{target}.json"
-            record = json.loads(path.read_text())
-            record["aliases"] = "\n".join(f"{ROOT}:{tag}-{target}" for tag in (LEGACY.series, "sha-a"))
-            path.write_text(json.dumps(record))
-            self.registry.bind(LEGACY.series, "21", target)
-        result = self.promote()
-        self.assertTrue(result["source"])
-        self.assertFalse(result["dispatch"])
-
     def test_registry_errors_other_than_exact_tag_absence_stop_before_writes(self) -> None:
         original = self.registry.run
         for message in ("unauthorized", "forbidden", "unexpected status 503", "other-reference: not found"):
@@ -237,7 +225,7 @@ class PublicationPromotionTest(unittest.TestCase):
         for target, digest in self.digests.items():
             self.assertEqual(self.registry.aliases[f"{ROOT}:build-123-abcd-{target}"], digest)
 
-    def test_enterprise_source_aliases_can_differ_between_targets(self) -> None:
+    def test_source_aliases_can_differ_between_targets(self) -> None:
         for target, base in (("runtime", "abc"), ("devtools", "def")):
             path = self.path / f"{target}.json"
             record = json.loads(path.read_text())
@@ -266,17 +254,6 @@ class PublicationPromotionTest(unittest.TestCase):
             self.promote()
         self.assertFalse(self.registry.mutations)
 
-    def test_source_only_publication_can_dispatch_without_moving_channels(self) -> None:
-        for target in promotion.TARGETS:
-            path = self.path / f"{target}.json"
-            record = json.loads(path.read_text())
-            record["aliases"] = f"{ROOT}:sha-a-{target}"
-            path.write_text(json.dumps(record))
-        result = self.promote()
-        self.assertTrue(result["dispatch"])
-        self.assertNotIn("stable", result)
-        self.assertNotIn("nightly", result)
-
 
 class VersionedPromotionTest(unittest.TestCase):
     def test_new_series_cannot_adopt_an_existing_alias_without_publication_order(self) -> None:
@@ -292,7 +269,7 @@ class VersionedPromotionTest(unittest.TestCase):
             promotion.inspect_order(f"{ROOT}:{variant.series}-runtime", variant, allow_legacy=True)
         self.assertFalse(registry.mutations)
 
-    def test_each_series_promotes_only_its_pair_and_permitted_followup(self) -> None:
+    def test_each_series_promotes_its_own_alias_pairs(self) -> None:
         for variant in VARIANTS:
             with self.subTest(series=variant.series), tempfile.TemporaryDirectory() as directory:
                 registry = Registry()
@@ -315,7 +292,6 @@ class VersionedPromotionTest(unittest.TestCase):
                 with patch_attr(promotion, "run_command", side_effect=registry.run):
                     result = promotion.promote("example/images", root, 23, variant, SOURCE_REVISION)
                 self.assertEqual(result.digests, expected)
-                self.assertEqual(result.delivered["dispatch"], variant.enterprise_followup)
                 for alias, digest in registry.aliases.items():
                     target = alias.rsplit("-", 1)[1]
                     self.assertEqual(digest, expected[target])
@@ -354,7 +330,6 @@ class VersionedPromotionTest(unittest.TestCase):
             [],
             [original[0], original[0]],
             [{**original[0], "alias_prefix": "wrong-"}],
-            [{**original[0], "enterprise_followup": "false"}],
             [{**original[0], "python_version": "3.14"}],
             [{key: value for key, value in original[0].items() if key != "python_version"}],
         ):
@@ -443,13 +418,13 @@ class VerificationPairTest(unittest.TestCase):
         )
 
     def test_trial_tags_isolate_promotion_without_changing_default_branch_releases(self) -> None:
-        for event, ref, stable, families, followup in (
-            ("workflow_dispatch", "refs/heads/work/trial", "false", {"build"}, False),
-            ("workflow_dispatch", "refs/heads/work/trial", "true", {"build"}, False),
-            ("workflow_dispatch", "refs/heads/main", "false", {"build", "source"}, True),
-            ("workflow_dispatch", "refs/heads/main", "true", {"build", "source", "stable"}, True),
-            ("push", "refs/heads/main", "false", {"build", "source", "stable"}, True),
-            ("schedule", "refs/heads/main", "false", {"build", "source", "nightly", "nightly-20261103"}, True),
+        for event, ref, stable, families in (
+            ("workflow_dispatch", "refs/heads/work/trial", "false", {"build"}),
+            ("workflow_dispatch", "refs/heads/work/trial", "true", {"build"}),
+            ("workflow_dispatch", "refs/heads/main", "false", {"build", "source"}),
+            ("workflow_dispatch", "refs/heads/main", "true", {"build", "source", "stable"}),
+            ("push", "refs/heads/main", "false", {"build", "source", "stable"}),
+            ("schedule", "refs/heads/main", "false", {"build", "source", "nightly", "nightly-20261103"}),
         ):
             for variant in VARIANTS:
                 with self.subTest(event=event, ref=ref, stable=stable, series=variant.series):
@@ -476,8 +451,7 @@ class VerificationPairTest(unittest.TestCase):
                         )
                     with patch_attr(promotion, "run_command", side_effect=registry.run):
                         delivered = promotion.promote("example/images", self.root, 20, variant, SOURCE_REVISION).delivered
-                    self.assertEqual({family for family in delivered if family != "dispatch"}, families)
-                    self.assertEqual(delivered["dispatch"], variant.enterprise_followup and followup)
+                    self.assertEqual(set(delivered), families)
 
     def qualify(self, variant: promotion.ImageVariant) -> Path:
         selected = Path(self.render(self.download_path, variant, "runtime"))
