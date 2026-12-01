@@ -13,7 +13,7 @@ db_name="odoo_smoke_${suffix//[^[:alnum:]]/_}"
 audit_db_name="odoo_audit_${suffix//[^[:alnum:]]/_}"
 health_db_name="odoo_health_${suffix//[^[:alnum:]]/_}"
 db_user="odoo"
-community_modules="muk_web_theme document_page helpdesk_mgmt"
+    community_modules="muk_web_theme document_page helpdesk_mgmt web_dark_mode"
 db_password=$'synthetic smoke password $ # \\ \' " %'
 
 cleanup() {

@@ -37,6 +37,7 @@ case "${EXPECTED_ODOO_SERIES}" in
   20.0)
     test -f /opt/launchplane/addons/muk_web_theme/__manifest__.py
     test -f /opt/launchplane/addons/document_page/__manifest__.py
+    test -f /opt/launchplane/addons/web_dark_mode/__manifest__.py
     test -f /opt/launchplane/addons/product_sequence/__manifest__.py
     test -f /opt/launchplane/addons/helpdesk_mgmt/__manifest__.py
     test -f /opt/launchplane/addons/auditlog/__manifest__.py
@@ -44,6 +45,7 @@ case "${EXPECTED_ODOO_SERIES}" in
   19.0)
     test ! -e /opt/launchplane/addons/muk_web_theme
     test ! -e /opt/launchplane/addons/document_page
+    test ! -e /opt/launchplane/addons/web_dark_mode
     test ! -e /opt/launchplane/addons/product_sequence
     test ! -e /opt/launchplane/addons/helpdesk_mgmt
     test ! -e /opt/launchplane/addons/auditlog

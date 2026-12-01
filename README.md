@@ -130,6 +130,11 @@ product gets them through the house-standard module in
 `odoo-shared-addons`. The build refuses a module whose manifest does not carry
 the expected license.
 
+The 20.0 images also carry OCA's AGPL-3 `web_dark_mode` from
+[OCA/web](https://github.com/OCA/web/tree/20.0/web_dark_mode), pinned by
+`OCA_WEB_REV`. House Standard installs it to select Odoo's backend light or
+dark bundle per user. MuK's Community theme supplies the dark palette.
+
 The 20.0 images carry OCA Product Sequence from the
 [unmerged 20.0 port](https://github.com/OCA/product-attribute/pull/2445) pinned
 by `OCA_PRODUCT_ATTRIBUTE_REV`. Installation is opt-in. The image omits the
