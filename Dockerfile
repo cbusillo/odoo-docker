@@ -46,6 +46,8 @@ ARG MUK_THEME_MODULES="muk_web_theme muk_web_utils muk_web_group muk_web_chatter
 ARG OCA_KNOWLEDGE_REPOSITORY=https://github.com/OCA/knowledge.git
 ARG OCA_KNOWLEDGE_REV=87b058922c0cf980ddfb4b6341f3de805a3ad476
 ARG OCA_KNOWLEDGE_MODULES="document_page document_knowledge"
+ARG OCA_WEB_REPOSITORY=https://github.com/OCA/web.git
+ARG OCA_WEB_REV=2486b3af84d34e4944f7dc3b8a3453ca2ecd0291
 ARG OCA_PRODUCT_ATTRIBUTE_REPOSITORY=https://github.com/OCA/product-attribute.git
 ARG OCA_PRODUCT_ATTRIBUTE_REV=b0aa90757aea6057f764fb0938550b76a465a0a1
 ARG OCA_HELPDESK_REPOSITORY=https://github.com/OCA/helpdesk.git
@@ -72,6 +74,7 @@ RUN set -eux; \
       copy_pinned_modules "${MUK_MODULES_REPOSITORY}" "${MUK_MODULES_REV}" LGPL-3 "${MUK_THEME_MODULES}"; \
       git -C addons apply /patches/20.0-muk-appsbar-*.patch; \
       copy_pinned_modules "${OCA_KNOWLEDGE_REPOSITORY}" "${OCA_KNOWLEDGE_REV}" AGPL-3 "${OCA_KNOWLEDGE_MODULES}"; \
+      copy_pinned_modules "${OCA_WEB_REPOSITORY}" "${OCA_WEB_REV}" AGPL-3 web_dark_mode; \
       copy_pinned_modules "${OCA_PRODUCT_ATTRIBUTE_REPOSITORY}" "${OCA_PRODUCT_ATTRIBUTE_REV}" AGPL-3 product_sequence; \
       git -C addons apply /patches/20.0-product-sequence-install.patch; \
       copy_pinned_modules "${OCA_HELPDESK_REPOSITORY}" "${OCA_HELPDESK_REV}" AGPL-3 helpdesk_mgmt; \
