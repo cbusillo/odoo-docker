@@ -647,12 +647,9 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   `scripts/check-requirements-overrides.py` reject removed upstream
   requirements, unexpected unpinned or ranged requirements, and upstream exact
   pins that make an override removable.
-  Python 3.14 and 3.15 apply these overrides during the first upstream install so
+  Python 3.14 applies these overrides during the first upstream install so
   libsass's fixed source builder is selected before the old builder can fail
-  on arm64. Only Python 3.15 reads `requirements-overrides-py315.txt` during
-  installation. uv can replace upstream requirements even with inactive
-  override markers, so the gevent and psycopg2 pins live in that separate file.
-  Python 3.13 retains its existing upstream-then-overrides install.
+  on arm64. Python 3.13 retains its existing upstream-then-overrides install.
   Override freshness checks evaluate markers for the selected Python version.
 - Neither the runtime virtual environment nor its uv-managed base interpreter
   under `/opt/uv/python` ships `pip` or `ensurepip`. Image builds and downstream

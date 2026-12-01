@@ -1,2 +1,0 @@
-gevent==26.8.0 ; sys_platform != 'win32' and python_version == '3.15'
-psycopg2==2.9.13 ; python_version == '3.15'
