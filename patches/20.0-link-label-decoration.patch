@@ -1,0 +1,165 @@
+diff --git a/addons/html_editor/static/src/main/link/link_plugin.js b/addons/html_editor/static/src/main/link/link_plugin.js
+index 4b3f061..f97fd29 100644
+--- a/addons/html_editor/static/src/main/link/link_plugin.js
++++ b/addons/html_editor/static/src/main/link/link_plugin.js
+@@ -5,7 +5,7 @@ import { findInSelection, callbacksForCursorUpdate } from "@html_editor/utils/se
+ import { _t } from "@web/core/l10n/translation";
+ import { LinkPopover } from "./link_popover";
+ import { DIRECTIONS, leftPos, nodeSize, rightPos } from "@html_editor/utils/position";
+-import { EMAIL_REGEX, URL_REGEX, cleanZWChars, deduceURLfromText } from "./utils";
++import { EMAIL_REGEX, URL_REGEX, cleanZWChars, deduceURLfromText, getLinkLabel } from "./utils";
+ import {
+     isElement,
+     isStylable,
+@@ -735,18 +735,9 @@ export class LinkPlugin extends Plugin {
+             if (this.linkInDocument) {
+                 this.applyAttributes(this.linkInDocument, attributes);
+                 if (!isImage) {
+-                    if (
+-                        !this.linkInDocument.querySelector(`img, ${ICON_SELECTOR}`) &&
+-                        cleanZWChars(this.linkInDocument.textContent) !== label
+-                    ) {
+-                        // A label in a single text keeps the formats wrapping
+-                        // it, any other label replaces the link content.
+-                        const textNodes = descendants(this.linkInDocument).filter(
+-                            isVisibleTextNode
+-                        );
+-                        const labelNode =
+-                            textNodes.length === 1 ? textNodes[0] : this.linkInDocument;
+-                        labelNode.textContent = label;
++                    const { text, target, hasDecoration } = getLinkLabel(this.linkInDocument);
++                    if (target && text !== label && (!hasDecoration || label.trim())) {
++                        target.textContent = label;
+                         context.cursorsToRestore = null;
+                     }
+                 }
+diff --git a/addons/html_editor/static/src/main/link/link_popover.js b/addons/html_editor/static/src/main/link/link_popover.js
+index 67bd388..11b85b9 100644
+--- a/addons/html_editor/static/src/main/link/link_popover.js
++++ b/addons/html_editor/static/src/main/link/link_popover.js
+@@ -12,7 +12,7 @@ import {
+     onWillUnmount,
+ } from "@odoo/owl";
+ import { useService } from "@web/core/utils/hooks";
+-import { cleanZWChars, deduceLinkUrl, normalizeLinkUrlInput } from "./utils";
++import { deduceLinkUrl, getLinkLabel, normalizeLinkUrlInput } from "./utils";
+ import { CheckBox } from "@web/core/checkbox/checkbox";
+ import { isAbsoluteURLInCurrentDomain } from "@html_editor/utils/url";
+ import { Dropdown } from "@web/core/dropdown/dropdown";
+@@ -27,7 +27,6 @@ import {
+     getButtonType,
+ } from "@html_editor/utils/button_style";
+ import { closestElement, trapFocus } from "@html_editor/utils/dom_traversal";
+-import { ICON_SELECTOR } from "@html_editor/utils/dom_info";
+ 
+ export const linkPopoverProps = {
+     advancedAttributeOptions: t.array().optional(),
+@@ -84,7 +83,7 @@ export class LinkPopover extends Component {
+         this.uploadService = useService("uploadLocalFiles");
+ 
+         const linkElement = this.props.linkElement;
+-        const textContent = cleanZWChars(linkElement.textContent);
++        const { text: textContent, target: labelTarget } = getLinkLabel(linkElement);
+         const labelEqualsUrl =
+             textContent === linkElement.getAttribute("href") ||
+             textContent + "/" === linkElement.getAttribute("href");
+@@ -127,8 +126,8 @@ export class LinkPopover extends Component {
+             buttonShape: getButtonShape(linkElement),
+             isImage: this.props.isImage,
+             showReplaceTitleBanner: this.props.showReplaceTitleBanner,
+-            canReplaceTitle: !linkElement.querySelector(`img, ${ICON_SELECTOR}`),
+-            showLabel: !linkElement.querySelector(`img, ${ICON_SELECTOR}`),
++            canReplaceTitle: !!labelTarget,
++            showLabel: !!labelTarget,
+             stripDomain: true,
+             showAdvancedOptions: false,
+             advancedAttributeOptions,
+@@ -266,7 +265,7 @@ export class LinkPopover extends Component {
+     updateUrlAndLabel() {
+         this.state.url = this.props.linkElement.getAttribute("href");
+ 
+-        const textContent = cleanZWChars(this.props.linkElement.textContent);
++        const { text: textContent } = getLinkLabel(this.props.linkElement);
+         const labelEqualsUrl =
+             textContent === this.props.linkElement.getAttribute("href") ||
+             textContent + "/" === this.props.linkElement.getAttribute("href");
+diff --git a/addons/html_editor/static/src/main/link/utils.js b/addons/html_editor/static/src/main/link/utils.js
+index 3520254..27c8cff 100644
+--- a/addons/html_editor/static/src/main/link/utils.js
++++ b/addons/html_editor/static/src/main/link/utils.js
+@@ -1,5 +1,10 @@
+ /* eslint-disable */
+ 
++import { ICON_SELECTOR, isVisibleTextNode } from "@html_editor/utils/dom_info";
++import { descendants } from "@html_editor/utils/dom_traversal";
++
++const LINK_DECORATION_SELECTOR = "svg, .visually-hidden";
++
+ const tldWhitelist = [
+     "com", "net", "org", "ac", "ad", "ae", "af", "ag", "ai", "al", "am", "an",
+     "ao", "aq", "ar", "as", "at", "au", "aw", "ax", "az", "ba", "bb", "bd",
+@@ -33,6 +38,30 @@ export const URL_REGEX = new RegExp(`((?:(?:${httpCapturedRegex}${urlRegexBase})
+ export const EMAIL_REGEX = /^(mailto:)?[\w-.]+@(?:[\w-]+\.)+[\w-]{2,4}$/i;
+ export const PHONE_REGEX = /^(?=.*\d)(tel:(?:\/\/)?)?\+? ?[\d(][\d .\-()/]{2,24}$/;
+ 
++export function getLinkLabel(link) {
++    const text = cleanZWChars(link.textContent);
++    if (link.querySelector(`img, ${ICON_SELECTOR}`)) {
++        return { text, target: null };
++    }
++
++    if (link.querySelector(LINK_DECORATION_SELECTOR)) {
++        const labels = descendants(link).filter(
++            (node) =>
++                isVisibleTextNode(node) &&
++                cleanZWChars(node.textContent).trim() &&
++                !node.parentElement.closest(LINK_DECORATION_SELECTOR)
++        );
++        if (labels.length === 1) {
++            const target = labels[0];
++            return { text: cleanZWChars(target.textContent), target, hasDecoration: true };
++        }
++        return { text, target: null };
++    }
++
++    const textNodes = descendants(link).filter(isVisibleTextNode);
++    return { text, target: textNodes.length === 1 ? textNodes[0] : link };
++}
++
+ export function cleanZWChars(text) {
+     return text.replace(/\u200B|\uFEFF/g, "");
+ }
+diff --git a/addons/html_editor/static/tests/link/popover.test.js b/addons/html_editor/static/tests/link/popover.test.js
+index bdeaf8b..12ec660 100644
+--- a/addons/html_editor/static/tests/link/popover.test.js
++++ b/addons/html_editor/static/tests/link/popover.test.js
+@@ -298,6 +298,29 @@ describe("popover should edit,copy,remove the link", () => {
+             '<p>this is a <a href="http://test.com/"><s>linknew[]</s></a></p>'
+         );
+     });
++    test("renaming a link keeps its SVG icon and screen-reader hint", async () => {
++        const { el } = await setupEditor(
++            '<p><a href="http://test.com/" target="_blank"><span>Pa[]rts</span>' +
++                '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 2h12v12H2z"/></svg>' +
++                '<span class="visually-hidden"> opens in a new tab</span></a></p>'
++        );
++        await waitFor(".o-we-linkpopover");
++        await click(".o_we_edit_link");
++
++        const label = ".o-we-linkpopover input.o_we_label_link";
++        await waitFor(label);
++        expect(label).toHaveValue("Parts");
++        await contains(label).clear();
++        await contains(label).fill("Browse parts");
++        await click(".o_we_apply_link");
++
++        const link = el.querySelector("a");
++        expect(link.getAttribute("href")).toBe("http://test.com/");
++        expect(link.getAttribute("target")).toBe("_blank");
++        expect(link.querySelector("span:not(.visually-hidden)")).toHaveText("Browse parts");
++        expect(link.querySelector("svg[aria-hidden=true] path")).toHaveCount(1);
++        expect(link.querySelector(".visually-hidden")).toHaveText("opens in a new tab");
++    });
+     test("after edit the label of a link with several formats, its whole label should be replaced", async () => {
+         const { el } = await setupEditor(
+             '<p>this is a <a href="http://test.com/"><s>li</s>n[]k</a></p>'

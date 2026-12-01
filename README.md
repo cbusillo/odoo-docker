@@ -814,6 +814,14 @@ the default Open Graph URL. Sharing a configured homepage uses the same
 public URL as its canonical link, including Odoo’s language handling.
 The database-init smoke exercises the rendered homepage. [Native patch](patches/20.0-website-social-url.patch)
 
+## Website link labels
+
+The Community 20 image keeps inline SVG icons and visually hidden text when the
+website editor renames a link with one visible label. Links with those
+decorations and no single label can still have their URL edited. The readiness
+smoke runs the native Hoot regression for renaming a link that opens a new tab.
+[Native patch](patches/20.0-link-label-decoration.patch)
+
 ## Security reporting
 
 Use the repository's [security policy](https://github.com/cbusillo/odoo-docker/security/policy) to report a vulnerability.

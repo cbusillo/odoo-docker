@@ -81,6 +81,8 @@ if [[ "${fixture_modules}" != website ]]; then
         /fixture/scripts/chatter.py
     docker run --rm --name "${transient}" "${common[@]}" -e PYTHONPATH=/fixture/browser-driver --entrypoint /venv/bin/python "${browser_image}" \
         /fixture/scripts/appsbar.py
+    docker run --rm --name "${transient}" "${common[@]}" -e PYTHONPATH=/fixture/browser-driver --entrypoint /venv/bin/python "${browser_image}" \
+        /fixture/scripts/link_label.py
 fi
 
 refresh_observations() {
