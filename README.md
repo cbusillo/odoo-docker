@@ -818,8 +818,8 @@ The database-init smoke exercises the rendered homepage. [Native patch](patches/
 
 The Community 20 image keeps inline SVG icons and visually hidden text when the
 website editor renames a link with one visible label. Links with those
-decorations and no single label can still have their URL edited. The patch
-adds a native Hoot regression for renaming a link that opens a new tab.
+decorations and no single label can still have their URL edited. The readiness
+smoke runs the native Hoot regression for renaming a link that opens a new tab.
 [Native patch](patches/20.0-link-label-decoration.patch)
 
 ## Security reporting
