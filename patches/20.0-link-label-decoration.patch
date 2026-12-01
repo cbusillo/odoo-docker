@@ -130,16 +130,16 @@ index 3520254..27c8cff 100644
      return text.replace(/\u200B|\uFEFF/g, "");
  }
 diff --git a/addons/html_editor/static/tests/link/popover.test.js b/addons/html_editor/static/tests/link/popover.test.js
-index bdeaf8b..566b170 100644
+index bdeaf8b..12ec660 100644
 --- a/addons/html_editor/static/tests/link/popover.test.js
 +++ b/addons/html_editor/static/tests/link/popover.test.js
-@@ -298,6 +298,28 @@ describe("popover should edit,copy,remove the link", () => {
+@@ -298,6 +298,29 @@ describe("popover should edit,copy,remove the link", () => {
              '<p>this is a <a href="http://test.com/"><s>linknew[]</s></a></p>'
          );
      });
 +    test("renaming a link keeps its SVG icon and screen-reader hint", async () => {
 +        const { el } = await setupEditor(
-+            '<p><a href="/parts" target="_blank"><span>Pa[]rts</span>' +
++            '<p><a href="http://test.com/" target="_blank"><span>Pa[]rts</span>' +
 +                '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 2h12v12H2z"/></svg>' +
 +                '<span class="visually-hidden"> opens in a new tab</span></a></p>'
 +        );
@@ -147,13 +147,14 @@ index bdeaf8b..566b170 100644
 +        await click(".o_we_edit_link");
 +
 +        const label = ".o-we-linkpopover input.o_we_label_link";
++        await waitFor(label);
 +        expect(label).toHaveValue("Parts");
 +        await contains(label).clear();
 +        await contains(label).fill("Browse parts");
 +        await click(".o_we_apply_link");
 +
 +        const link = el.querySelector("a");
-+        expect(link.getAttribute("href")).toBe("/parts");
++        expect(link.getAttribute("href")).toBe("http://test.com/");
 +        expect(link.getAttribute("target")).toBe("_blank");
 +        expect(link.querySelector("span:not(.visually-hidden)")).toHaveText("Browse parts");
 +        expect(link.querySelector("svg[aria-hidden=true] path")).toHaveCount(1);

@@ -13,24 +13,22 @@ def is_result(message: ConsoleMessage) -> bool:
 def main() -> None:
     origin = "http://fixture.invalid:8069"
     params = urlencode({"headless": "true", "loglevel": 2, "preset": "desktop", "filter": f'"{TEST_NAME}"'})
+    login_query = urlencode({"redirect": f"/web/tests?{params}"})
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
             executable_path=os.environ["CHROME_BIN"],
             args=["--no-sandbox", f"--unsafely-treat-insecure-origin-as-secure={origin}"],
         )
-        page = browser.new_page()
-        page.goto(f"{origin}/web/login")
+        page = browser.new_page(viewport={"width": 1366, "height": 768})
+        page.goto(f"{origin}/web/login?{login_query}")
         page.locator('input[name="login"]').fill("admin")
         page.locator('input[name="password"]').fill("admin")
-        page.get_by_role("button", name="Log in", exact=True).click()
-        page.wait_for_url(lambda url: "/web/login" not in url)
         messages: list[str] = []
         page.on("console", lambda message: messages.append(message.text))
-        page.on("pageerror", lambda error: messages.append(str(error)))
+        page.on("pageerror", lambda browser_error: messages.append(str(browser_error)))
         try:
             with page.expect_console_message(predicate=is_result, timeout=120_000) as result:
-                response = page.goto(f"{origin}/web/tests?{params}", wait_until="domcontentloaded")
-                assert response is not None and response.ok, f"Hoot navigation failed: {response}"
+                page.get_by_role("button", name="Log in", exact=True).click()
         except TimeoutError as error:
             raise AssertionError(f"Hoot produced no result at {page.url}\n" + "\n".join(messages)) from error
         assert "Test suite succeeded" in result.value.text, "\n".join(messages)
