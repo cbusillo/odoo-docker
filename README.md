@@ -390,7 +390,12 @@ post-switch verification; HTTP 200 from liveness or `/web/health` is insufficien
   same image with its separately bound scanner profile and database. Both
   evaluations must pass. Each image is pushed as an annotated OCI index under a unique
   `<alias-prefix>candidate-<run>-<repository-sha>-*` tag. The workflow binds the
-  exact registry index digest to an absolute scan of its sole `linux/amd64` image.
+  exact registry index digest to its sole `linux/amd64` image and calls the
+  [shared publishing scan](https://github.com/cbusillo/.github/tree/main/actions/scan-image)
+  on that manifest digest. The action reuses the verified Trivy vulnerability
+  database and fails on fixable high or critical findings. Published evidence
+  includes the raw report, normalized snapshot, and configuration used by
+  the shared scan.
   The amd64 image also runs its runtime or devtools smoke script. Both targets
   must pass before either starts promotion. Stable, nightly, source `sha-*`,
   and validated `build-*` aliases are then verified against the scanned index digest. Interrupted

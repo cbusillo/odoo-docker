@@ -876,22 +876,13 @@ jobs:
           done
 
       - name: Restore scanner database
+        id: publish_database
         run: |
           set -euo pipefail
           cache_root="${RUNNER_TEMP}/trivy-cache-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ env.VARIANT_KEY }}"
           mkdir -p "${cache_root}"
           tar -C "${cache_root}" --strip-components=1 -xzf \
             "${RUNNER_TEMP}/dependency-health-inputs/trivy-cache.tar.gz"
-          actual_db_sha256="$(cd "${cache_root}" \
-            && find . -type f -print0 \
-              | sort -z \
-              | xargs -0 sha256sum \
-              | sha256sum \
-              | awk '{print $1}')"
-          if [ "${actual_db_sha256}" != "${{ needs.resolve_inputs.outputs.trivy_db_sha256 }}" ]; then
-            echo "Restored Trivy database digest does not match resolved inputs" >&2
-            exit 1
-          fi
           actual_configuration_sha256="$(sha256sum \
             "${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json" \
             | awk '{print $1}')"
@@ -899,6 +890,7 @@ jobs:
             echo "Restored scan configuration digest does not match resolved inputs" >&2
             exit 1
           fi
+          echo "cache=${cache_root}" >>"${GITHUB_OUTPUT}"
 
       - id: setup_buildx_publish
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -1119,24 +1111,46 @@ jobs:
             exit 1
           fi
 
-          echo "digest=${registry_digest}" >>"${GITHUB_OUTPUT}"
-          echo "evidence_root=${evidence_root}" >>"${GITHUB_OUTPUT}"
+          child_digest="$(jq -er '
+            .manifests | select(length == 1) | .[0]
+            | select(.platform.os == "linux" and .platform.architecture == "amd64")
+            | .digest | select(test("^sha256:[0-9a-f]{64}$"))
+          ' "${evidence_root}/manifest.json")"
+          {
+            echo "digest=${registry_digest}"
+            echo "image=ghcr.io/${GITHUB_REPOSITORY}@${child_digest}"
+            echo "evidence_root=${evidence_root}"
+          } >>"${GITHUB_OUTPUT}"
 
       - name: Scan the exact published amd64 digest
+        id: published_scan
+        uses: cbusillo/.github/actions/scan-image@525461bdb7f8c71751b556812bb3aed186c0f2ca # main
+        with:
+          image: ${{ steps.published.outputs.image }}
+          database-cache: ${{ steps.publish_database.outputs.cache }}
+          database-sha256: ${{ needs.resolve_inputs.outputs.trivy_db_sha256 }}
+          report-path: ${{ steps.published.outputs.evidence_root }}/amd64/trivy.json
+
+      - name: Record scanner evidence and smoke-test the published image
         env:
           DEPENDENCY_HEALTH_REPOSITORY: ${{ github.repository }}
+          CHILD_REFERENCE: ${{ steps.published.outputs.image }}
           EVIDENCE_ROOT: ${{ steps.published.outputs.evidence_root }}
           IMAGE_ROOT: ghcr.io/${{ github.repository }}
           MANIFEST_DIGEST: ${{ steps.published.outputs.digest }}
           ODOO_SOURCE_REV: ${{ env.ODOO_SOURCE_REV }}
-          SCAN_CONFIGURATION_SHA256: ${{ needs.resolve_inputs.outputs.scan_configuration_sha256 }}
-          TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
-          TRIVY_DB_SHA256: ${{ needs.resolve_inputs.outputs.trivy_db_sha256 }}
-          TRIVY_IMAGE: ${{ needs.resolve_inputs.outputs.trivy_image }}
-          TRIVY_VERSION: ${{ needs.resolve_inputs.outputs.trivy_version }}
+          SCAN_CONFIGURATION: ${{ steps.published_scan.outputs.configuration }}
           SUFFIX: ${{ matrix.suffix }}
         run: |
           set -euo pipefail
+
+          platform_root="${EVIDENCE_ROOT}/amd64"
+          jq --argjson scanner "${SCAN_CONFIGURATION}" '.scanner = $scanner' \
+            "${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json" >"${platform_root}/scan-configuration.json"
+          SCAN_CONFIGURATION_SHA256="$(sha256sum "${platform_root}/scan-configuration.json" | awk '{print $1}')"
+          TRIVY_VERSION="$(jq -er '.version' <<<"${SCAN_CONFIGURATION}")"
+          TRIVY_DB_SHA256="$(jq -er '.databases_sha256' <<<"${SCAN_CONFIGURATION}")"
+          export SCAN_CONFIGURATION_SHA256 TRIVY_VERSION TRIVY_DB_SHA256
 
           jq -cn \
             --slurpfile inputs "${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json" \
@@ -1159,16 +1173,13 @@ jobs:
               resolved_inputs: $inputs[0]
             }' >"${EVIDENCE_ROOT}/build-provenance.json"
 
-          child_digest="$(jq -er '.manifests[0].digest | select(test("^sha256:[0-9a-f]{64}$"))' "${EVIDENCE_ROOT}/manifest.json")"
-
-          platform_root="${EVIDENCE_ROOT}/amd64"
-          child_reference="${IMAGE_ROOT}@${child_digest}"
+          child_reference="${CHILD_REFERENCE}"
           scripts/scan-image-dependencies.sh \
             "${child_reference}" \
             "${GITHUB_SHA}" \
             "" \
             "${child_reference}#linux/amd64" \
-            remote \
+            report \
             "${platform_root}"
           docker buildx imagetools inspect --raw "${child_reference}" > "${platform_root}/manifest.json"
           jq -e --arg source "https://github.com/${GITHUB_REPOSITORY}" --arg revision "${GITHUB_SHA}" --arg series "${ODOO_SERIES}" --arg odoo_revision "${ODOO_SOURCE_REV}" '
