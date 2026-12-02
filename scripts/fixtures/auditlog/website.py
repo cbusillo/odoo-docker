@@ -30,13 +30,13 @@ assets.make_scss_customization(stylesheet, {"font-size-base": "1.1rem"})
 assert site.domain == domain, site.domain
 
 
-def assert_audited_layout(previous: str, current: str, expected_count: int) -> None:
-    with env.registry.cursor() as cursor:
-        logs = env(cr=cursor)["auditlog.log"].search(
+def assert_audited_layout(previous: str, current: str, count: int) -> None:
+    with env.registry.cursor() as audit_cursor:
+        logs = env(cr=audit_cursor)["auditlog.log"].search(
             [("model_model", "=", view._name), ("res_id", "=", view.id), ("method", "=", "write")],
             order="id",
         )
-        assert len(logs) == expected_count, f"Expected {expected_count} committed view audits for {current}, got {len(logs)}"
+        assert len(logs) == count, f"Expected {count} committed view audits for {current}, got {len(logs)}"
         log = logs[-1]
         line = log.line_ids.filtered(lambda item: item.field_name == "arch_db").ensure_one()
         assert log.user_id.id == editor.id
@@ -58,10 +58,11 @@ for expected_count, (commit_change, outcome) in enumerate(((False, "rollback"), 
         env.cr.commit()
     else:
         env.cr.rollback()
-    assert bool(automation.exists()) == commit_change
 
     next_layout = f"<t><main>Layout after automation {outcome}</main></t>"
-    view.with_user(editor).with_context(active_test=False).arch_db = next_layout
-    env.cr.commit()
+    with env.registry.cursor() as cursor:
+        request = env(cr=cursor)
+        assert bool(request["base.automation"].browse(automation.id).exists()) == commit_change
+        request[view._name].browse(view.id).with_user(editor.id).with_context(active_test=False).arch_db = next_layout
     assert_audited_layout(after, next_layout, expected_count)
     after = next_layout
