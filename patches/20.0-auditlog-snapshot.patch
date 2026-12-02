@@ -16,3 +16,54 @@
          for attribute in self.transaction_attributes:
              instance = getattr(self._transaction, attribute)
              setattr(
+@@ -260,11 +262,21 @@
+         elif method_name == "export_data":
+             new_method = self._make_export_data()
+         if new_method:
++            new_method._auditlog_patch = True
+             new_method.origin = getattr(model_class, method_name)
+             setattr(model_class, method_name, new_method)
+             setattr(model_class, check_attr, True)
+             result = True
+         return result
++
++    @api.model
++    def _is_method_patched(self, model_name: str, method_name: str) -> bool:
++        method = getattr(self.env.registry[model_name], method_name)
++        while method is not None:
++            if getattr(method, "_auditlog_patch", False):
++                return True
++            method = getattr(method, "origin", None)
++        return False
+
+     def _patch_methods(self):
+         """Patch ORM methods of models defined in rules to log their calls."""
+@@ -280,23 +292,23 @@
+             # CRUD
+             #   -> create
+             check_attr = "auditlog_ruled_create"
+-            if rule.log_create and not hasattr(model_model, check_attr):
++            if rule.log_create and not self._is_method_patched(model_model._name, "create"):
+                 updated = rule._patch_method(model_model, "create", check_attr)
+             #   -> read
+             check_attr = "auditlog_ruled_read"
+-            if rule.log_read and not hasattr(model_model, check_attr):
++            if rule.log_read and not self._is_method_patched(model_model._name, "read"):
+                 updated = rule._patch_method(model_model, "read", check_attr)
+             #   -> write
+             check_attr = "auditlog_ruled_write"
+-            if rule.log_write and not hasattr(model_model, check_attr):
++            if rule.log_write and not self._is_method_patched(model_model._name, "write"):
+                 updated = rule._patch_method(model_model, "write", check_attr)
+             #   -> unlink
+             check_attr = "auditlog_ruled_unlink"
+-            if rule.log_unlink and not hasattr(model_model, check_attr):
++            if rule.log_unlink and not self._is_method_patched(model_model._name, "unlink"):
+                 updated = rule._patch_method(model_model, "unlink", check_attr)
+             #   -> export_data
+             check_attr = "auditlog_ruled_export_data"
+-            if rule.log_export_data and not hasattr(model_model, check_attr):
++            if rule.log_export_data and not self._is_method_patched(model_model._name, "export_data"):
+                 updated = rule._patch_method(model_model, "export_data", check_attr)
+
+         return updated

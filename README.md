@@ -150,6 +150,8 @@ The 20.0 images also carry OCA Audit Log (`auditlog`, AGPL-3) from the
 subscribe audit rules for the models it chooses. Default database initialization
 leaves Audit Log uninstalled. The image applies the pending ORM writes before
 full audit snapshots using the [OCA correction](https://github.com/OCA/server-tools/pull/3718).
+It also restores Audit Log wrappers when an automation rule change rolls back
+and Odoo rebuilds the worker's model methods.
 
 The 20.0 images carry OCA Helpdesk (`helpdesk_mgmt`, AGPL-3) from the
 [20.0 migration PR](https://github.com/OCA/helpdesk/pull/1132), pinned by
@@ -616,7 +618,9 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   default database and explicitly installs it on a second database, where an
   upstream test subscribes a rule and checks that a synthetic record is logged.
   A website layout edit checks that the assigned domain survives an asset refresh
-  and that the view audit records the actor and both values.
+  and that the view audit records the actor and both values. Further edits in
+  the same worker verify committed audit entries after both a rolled-back and
+  a committed automation rule change.
   When Helpdesk is packaged, the smoke also installs it and runs its upstream
   Python tests, including the customer portal tests.
 - `scripts/smoke-readiness.sh <runtime-image> [browser-image]` creates a fresh
