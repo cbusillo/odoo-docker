@@ -29,17 +29,39 @@ assets.reset_asset(stylesheet, bundle)
 assets.make_scss_customization(stylesheet, {"font-size-base": "1.1rem"})
 assert site.domain == domain, site.domain
 
+
+def assert_audited_layout(previous: str, current: str, expected_count: int) -> None:
+    with env.registry.cursor() as cursor:
+        logs = env(cr=cursor)["auditlog.log"].search(
+            [("model_model", "=", view._name), ("res_id", "=", view.id), ("method", "=", "write")],
+            order="id",
+        )
+        assert len(logs) == expected_count, f"Expected {expected_count} committed view audits for {current}, got {len(logs)}"
+        log = logs[-1]
+        line = log.line_ids.filtered(lambda item: item.field_name == "arch_db").ensure_one()
+        assert log.user_id.id == editor.id
+        assert (line.old_value_text, line.new_value_text) == (previous, current)
+
+
 env.cr.commit()
 with env.registry.cursor() as cursor:
-    later = env(cr=cursor)
     cursor.execute("SELECT domain FROM website WHERE id = %s", [site.id])
     assert cursor.fetchone() == (domain,)
-    assert later["website"].browse(site.id).domain == domain
-    log = (
-        later["auditlog.log"]
-        .search([("model_model", "=", view._name), ("res_id", "=", view.id), ("method", "=", "write")])
-        .ensure_one()
+    assert env(cr=cursor)["website"].browse(site.id).domain == domain
+assert_audited_layout(before, after, 1)
+
+for expected_count, (commit_change, outcome) in enumerate(((False, "rollback"), (True, "commit")), start=2):
+    automation = env["base.automation"].create(
+        {"name": f"Fixture automation {outcome}", "model_id": env["ir.model"]._get(view._name).id, "trigger": "on_create_or_write"}
     )
-    line = log.line_ids.filtered(lambda item: item.field_name == "arch_db").ensure_one()
-    assert log.user_id.id == editor.id
-    assert (line.old_value_text, line.new_value_text) == (before, after)
+    if commit_change:
+        env.cr.commit()
+    else:
+        env.cr.rollback()
+    assert bool(automation.exists()) == commit_change
+
+    next_layout = f"<t><main>Layout after automation {outcome}</main></t>"
+    view.with_user(editor).with_context(active_test=False).arch_db = next_layout
+    env.cr.commit()
+    assert_audited_layout(after, next_layout, expected_count)
+    after = next_layout
