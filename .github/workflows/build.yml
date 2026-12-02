@@ -98,6 +98,7 @@ jobs:
       resolver_cutoff: ${{ steps.inputs.outputs.resolver_cutoff }}
       scan_configuration_sha256: ${{ steps.inputs.outputs.scan_configuration_sha256 }}
       trivy_db_sha256: ${{ steps.inputs.outputs.trivy_db_sha256 }}
+      trivy_java_db_sha256: ${{ steps.inputs.outputs.trivy_java_db_sha256 }}
       trivy_image: ${{ steps.inputs.outputs.trivy_image }}
       trivy_version: ${{ steps.inputs.outputs.trivy_version }}
       candidate_scan_configuration_sha256: ${{ steps.inputs.outputs.candidate_scan_configuration_sha256 }}
@@ -136,6 +137,7 @@ jobs:
           resolver_cutoff="$(date -u -d "${dependency_refresh} 24 hours ago" '+%Y-%m-%dT%H:00:00Z')"
           ubuntu_image="$(sed -n 's/^FROM \(ubuntu:noble@sha256:[0-9a-f]\{64\}\) AS runtime-system$/\1/p' Dockerfile)"
           trivy_image="${TRIVY_IMAGE}"
+          baseline_java_scan=true
 
           if [ -n "${BASELINE_COMMIT}" ]; then
             if git cat-file -e "${BASELINE_COMMIT}:scripts/scan-image-dependencies.sh" 2>/dev/null \
@@ -146,6 +148,10 @@ jobs:
               trivy_image="$(git show "${BASELINE_COMMIT}:.github/workflows/build.yml" \
                 | sed -n 's/^  TRIVY_IMAGE: //p' \
                 | head -n 1)"
+              # Older baseline tooling skips Java and mounts only db/.
+              if ! git grep -q '/java-db:ro' "${BASELINE_COMMIT}" -- scripts/scan-image-dependencies.sh; then
+                baseline_java_scan=false
+              fi
             fi
           fi
           scanner_images=("${trivy_image}")
@@ -158,15 +164,31 @@ jobs:
               exit 1
             fi
           done
+          download_database() {
+            local image="$1" cache="$2" kind="$3" tag="$4" repository digest
+            for repository in "mirror.gcr.io/aquasec/trivy-${kind}" "ghcr.io/aquasecurity/trivy-${kind}"; do
+              if digest="$(docker buildx imagetools inspect "${repository}:${tag}" --format '{{.Manifest.Digest}}')" \
+                && [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] \
+                && docker run --rm --volume "${cache}:/root/.cache/trivy" \
+                  "${image}" image --cache-dir /root/.cache/trivy \
+                  "--${kind}-repository" "${repository}@${digest}" "--download-${kind}-only" --no-progress; then
+                return 0
+              fi
+            done
+            echo "Unable to download a pinned Trivy ${kind} from either registry" >&2
+            return 1
+          }
+
           resolve_scanner() {
             local image="$1" cache="$2"
             mkdir -p "${cache}"
-            docker run --rm \
-              --volume "${cache}:/root/.cache/trivy" \
-              "${image}" image --cache-dir /root/.cache/trivy --download-db-only
+            download_database "${image}" "${cache}" db 2
+            download_database "${image}" "${cache}" java-db 1
             resolved_trivy_version="$(docker run --rm "${image}" --version --format json | jq -er '.Version')"
             resolved_trivy_db_sha256="$(cd "${cache}" \
-              && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
+              && find ./db -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
+            resolved_trivy_java_db_sha256="$(cd "${cache}" \
+              && find ./java-db -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
           }
 
           apt_sources_script="${RUNNER_TEMP}/configure-ubuntu-apt-sources.sh"
@@ -205,6 +227,7 @@ jobs:
           resolve_scanner "${trivy_image}" "${trivy_cache}"
           trivy_version="${resolved_trivy_version}"
           trivy_db_sha256="${resolved_trivy_db_sha256}"
+          trivy_java_db_sha256="${resolved_trivy_java_db_sha256}"
 
           mkdir -p "${RUNNER_TEMP}/dependency-health-inputs"
           jq -cn \
@@ -216,6 +239,8 @@ jobs:
             --argjson variants '${{ needs.resolve_source.outputs.variants }}' \
             --arg resolver_cutoff "${resolver_cutoff}" \
             --arg trivy_db_sha256 "${trivy_db_sha256}" \
+            --arg trivy_java_db_sha256 "${trivy_java_db_sha256}" \
+            --argjson baseline_java_scan "${baseline_java_scan}" \
             --arg trivy_image "${trivy_image}" \
             --arg trivy_version "${trivy_version}" \
             '{
@@ -232,15 +257,16 @@ jobs:
                 image: $trivy_image,
                 version: $trivy_version,
                 databases_sha256: $trivy_db_sha256,
+                java_database_sha256: (if $baseline_java_scan then $trivy_java_db_sha256 else null end),
                 scanners: ["vulnerability"],
                 severities: ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
                 ignore_unfixed: true,
                 ignorefile: "/dev/null",
-                skipped_files: [
+                skipped_files: (if $baseline_java_scan then [] else [
                   "/usr/share/java/gettext.jar",
                   "/usr/share/java/libintl-0.21.jar"
-                ],
-                skip_java_database: true
+                ] end),
+                skip_java_database: ($baseline_java_scan | not)
               }
             }' >"${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json"
           scan_configuration_sha256="$(sha256sum \
@@ -254,10 +280,12 @@ jobs:
           if [ -n "${BASELINE_COMMIT}" ]; then
             candidate_trivy_version="${trivy_version}"
             candidate_trivy_db_sha256="${trivy_db_sha256}"
+            candidate_trivy_java_db_sha256="${trivy_java_db_sha256}"
             if [ "${TRIVY_IMAGE}" != "${trivy_image}" ]; then
               resolve_scanner "${TRIVY_IMAGE}" "${RUNNER_TEMP}/trivy-candidate-cache"
               candidate_trivy_version="${resolved_trivy_version}"
               candidate_trivy_db_sha256="${resolved_trivy_db_sha256}"
+              candidate_trivy_java_db_sha256="${resolved_trivy_java_db_sha256}"
               tar -C "${RUNNER_TEMP}" -czf \
                 "${RUNNER_TEMP}/dependency-health-inputs/candidate-trivy-cache.tar.gz" \
                 trivy-candidate-cache
@@ -266,7 +294,9 @@ jobs:
               --arg image "${TRIVY_IMAGE}" \
               --arg version "${candidate_trivy_version}" \
               --arg databases_sha256 "${candidate_trivy_db_sha256}" \
-              '.scanner.image = $image | .scanner.version = $version | .scanner.databases_sha256 = $databases_sha256' \
+              --arg java_database_sha256 "${candidate_trivy_java_db_sha256}" \
+              '.scanner += {image: $image, version: $version, databases_sha256: $databases_sha256,
+                java_database_sha256: $java_database_sha256, skipped_files: [], skip_java_database: false}' \
               "${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json" \
               >"${RUNNER_TEMP}/dependency-health-inputs/candidate-inputs.json"
             echo "candidate_scan_configuration_sha256=$(sha256sum \
@@ -282,6 +312,7 @@ jobs:
             echo "resolver_cutoff=${resolver_cutoff}"
             echo "scan_configuration_sha256=${scan_configuration_sha256}"
             echo "trivy_db_sha256=${trivy_db_sha256}"
+            echo "trivy_java_db_sha256=${trivy_java_db_sha256}"
             echo "trivy_image=${trivy_image}"
             echo "trivy_version=${trivy_version}"
           } >>"${GITHUB_OUTPUT}"
@@ -423,13 +454,19 @@ jobs:
           tar -C "${cache_root}" --strip-components=1 -xzf \
             "${RUNNER_TEMP}/dependency-health-inputs/trivy-cache.tar.gz"
           actual_db_sha256="$(cd "${cache_root}" \
-            && find . -type f -print0 \
+            && find ./db -type f -print0 \
               | sort -z \
               | xargs -0 sha256sum \
               | sha256sum \
               | awk '{print $1}')"
           if [ "${actual_db_sha256}" != "${{ needs.resolve_inputs.outputs.trivy_db_sha256 }}" ]; then
             echo "Restored Trivy database digest does not match resolved inputs" >&2
+            exit 1
+          fi
+          actual_java_db_sha256="$(cd "${cache_root}" \
+            && find ./java-db -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
+          if [ "${actual_java_db_sha256}" != "${{ needs.resolve_inputs.outputs.trivy_java_db_sha256 }}" ]; then
+            echo "Restored Trivy Java database digest does not match resolved inputs" >&2
             exit 1
           fi
           actual_configuration_sha256="$(sha256sum \
@@ -717,9 +754,16 @@ jobs:
           fi
           expected_db_sha256="$(jq -er '.scanner.databases_sha256' "${profile}")"
           actual_db_sha256="$(cd "${cache_root}" \
-            && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
+            && find ./db -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
           if [ "${actual_db_sha256}" != "${expected_db_sha256}" ]; then
             echo "Candidate scanner database digest does not match resolved inputs" >&2
+            exit 1
+          fi
+          expected_java_db_sha256="$(jq -er '.scanner.java_database_sha256' "${profile}")"
+          actual_java_db_sha256="$(cd "${cache_root}" \
+            && find ./java-db -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
+          if [ "${actual_java_db_sha256}" != "${expected_java_db_sha256}" ]; then
+            echo "Candidate scanner Java database digest does not match resolved inputs" >&2
             exit 1
           fi
           TRIVY_CACHE_DIR="${cache_root}"
@@ -1124,11 +1168,12 @@ jobs:
 
       - name: Scan the exact published amd64 digest
         id: published_scan
-        uses: cbusillo/.github/actions/scan-image@525461bdb7f8c71751b556812bb3aed186c0f2ca # main
+        uses: cbusillo/.github/actions/scan-image@241c0db76bb4638a5a91a7fde2012e5dcb1826f1 # main
         with:
           image: ${{ steps.published.outputs.image }}
           database-cache: ${{ steps.publish_database.outputs.cache }}
           database-sha256: ${{ needs.resolve_inputs.outputs.trivy_db_sha256 }}
+          java-database-sha256: ${{ needs.resolve_inputs.outputs.trivy_java_db_sha256 }}
           report-path: ${{ steps.published.outputs.evidence_root }}/amd64/trivy.json
 
       - name: Record scanner evidence and smoke-test the published image

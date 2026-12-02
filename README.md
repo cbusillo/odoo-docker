@@ -374,7 +374,7 @@ post-switch verification; HTTP 200 from liveness or `/web/health` is insufficien
   Each declared series resolves its own exact Odoo revision and verifies both
   runtime targets. Smoke tests check the actual installed Odoo series.
 - Pull-request builds resolve one apt refresh date, exact PostgreSQL package set,
-  Python/npm cutoff, scanner image, and Trivy database for the comparison.
+  Python/npm cutoff, scanner image, and Trivy databases for the comparison.
   Exact base and head commits use those same inputs. The merge gate blocks
   introduced or worsened high/critical findings without blaming a pull request
   for unchanged inherited findings. Causal comparison runs only when the base
@@ -393,18 +393,13 @@ post-switch verification; HTTP 200 from liveness or `/web/health` is insufficien
   exact registry index digest to its sole `linux/amd64` image and calls the
   [shared publishing scan](https://github.com/cbusillo/.github/tree/main/actions/scan-image)
   on that manifest digest. The action reuses the verified Trivy vulnerability
-  database and fails on fixable high or critical findings. Published evidence
+  and Java databases and fails on fixable high or critical findings. Published evidence
   includes the raw report, normalized snapshot, and configuration used by
   the shared scan.
   The amd64 image also runs its runtime or devtools smoke script. Both targets
   must pass before either starts promotion. Stable, nightly, source `sha-*`,
   and validated `build-*` aliases are then verified against the scanned index digest. Interrupted
   registry updates can still leave a mixed pair; tag updates are not atomic.
-- Trivy skips only `/usr/share/java/gettext.jar` and
-  `/usr/share/java/libintl-0.21.jar`, which are owned by Ubuntu's gettext
-  packages, so comparison scans do not require a separate mutable Java
-  database; the installed gettext packages remain covered by the Ubuntu OS
-  advisory scan.
 - `schedule` (weekly) promotes `nightly-*`, `sha-*`, and `build-*` tags.
 - `push` to `main` promotes each series' stable, source and build tags.
 - Manual `workflow_dispatch` runs on `main` promote `sha-*` and `build-*` tags,
