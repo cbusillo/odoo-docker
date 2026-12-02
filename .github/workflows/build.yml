@@ -148,9 +148,10 @@ jobs:
               trivy_image="$(git show "${BASELINE_COMMIT}:.github/workflows/build.yml" \
                 | sed -n 's/^  TRIVY_IMAGE: //p' \
                 | head -n 1)"
-              # Older baseline tooling skips Java and mounts only db/.
-              if ! git grep -q '/java-db:ro' "${BASELINE_COMMIT}" -- scripts/scan-image-dependencies.sh; then
+              if git grep -Eq '^[ ]+skip_java_database: true$' "${BASELINE_COMMIT}" -- .github/workflows/build.yml; then
                 baseline_java_scan=false
+              elif [ "$?" != 1 ]; then
+                exit 1
               fi
             fi
           fi
@@ -1190,8 +1191,9 @@ jobs:
           set -euo pipefail
 
           platform_root="${EVIDENCE_ROOT}/amd64"
-          jq --argjson scanner "${SCAN_CONFIGURATION}" '.scanner = $scanner' \
-            "${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json" >"${platform_root}/scan-configuration.json"
+          jq --argjson scanner "${SCAN_CONFIGURATION}" '
+            if .scanner == $scanner then . else error("Published scanner configuration differs from verified inputs") end
+          ' "${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json" >"${platform_root}/scan-configuration.json"
           SCAN_CONFIGURATION_SHA256="$(sha256sum "${platform_root}/scan-configuration.json" | awk '{print $1}')"
           TRIVY_VERSION="$(jq -er '.version' <<<"${SCAN_CONFIGURATION}")"
           TRIVY_DB_SHA256="$(jq -er '.databases_sha256' <<<"${SCAN_CONFIGURATION}")"

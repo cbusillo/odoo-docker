@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -54,7 +55,9 @@ def fake_tool(name: str, arguments: list[str]) -> int:
         if arguments[0] in {"fetch", "cat-file"}:
             return 0
         if arguments[0] == "grep":
-            return int(os.environ.get("FAKE_BASE_JAVA_SCAN") != "true")
+            _, _, needle, _, _, path = arguments
+            baseline_source = Path(os.environ["BASELINE_ROOT"]) / path
+            return int(re.search(needle, baseline_source.read_text(), re.MULTILINE) is None)
         if arguments[0] == "diff":
             return 1
         raise ValueError(f"Unexpected Git command: {arguments}")
@@ -120,6 +123,9 @@ class VerificationHealthTest(unittest.TestCase):
         self.baseline = self.root / "baseline"
         (self.baseline / "scripts").mkdir(parents=True)
         shutil.copy2(ROOT / "scripts/image-dependency-health.py", self.baseline / "scripts/image-dependency-health.py")
+        self.baseline_workflow = self.baseline / ".github/workflows/build.yml"
+        self.baseline_workflow.parent.mkdir(parents=True)
+        self.baseline_workflow.write_text("scanner:\n  skip_java_database: true\n")
         shutil.copy2(ROOT / "Dockerfile", self.workspace / "Dockerfile")
         (self.workspace / "dependency-refresh.txt").write_text(f"{DEPENDENCY_REFRESH}\n")
         for name in ("docker", "git", "date", "sha256sum"):
@@ -142,6 +148,7 @@ class VerificationHealthTest(unittest.TestCase):
             GITHUB_OUTPUT=str(self.output),
             TRIVY_IMAGE=self.image,
             BASELINE_COMMIT="1" * 40,
+            BASELINE_ROOT=str(self.baseline),
             SOURCE_COMMIT="2" * 40,
             DEPENDENCY_HEALTH_REPOSITORY="example/images",
             FAKE_BASE_IMAGE=self.image,
@@ -232,14 +239,27 @@ class VerificationHealthTest(unittest.TestCase):
         )
 
     def test_same_image_reuses_resolved_database_and_scans_candidate_once(self) -> None:
-        self.resolve()
-        inputs = json.loads((self.runner / "dependency-health-inputs/comparison-inputs.json").read_text())
+        outputs = self.resolve()
+        profiles = self.runner / "dependency-health-inputs"
+        inputs = json.loads((profiles / "comparison-inputs.json").read_text())
+        candidate = json.loads((profiles / "candidate-inputs.json").read_text())
+        self.assertIsNone(inputs["scanner"]["java_database_sha256"])
+        self.assertEqual(candidate["scanner"]["java_database_sha256"], outputs["trivy_java_db_sha256"])
         self.assertEqual(inputs["python_versions"], {variant["series"]: variant["python_version"] for variant in VARIANTS})
         result = self.run_script(self.step("verify", "candidate_absolute"))
         self.assertEqual(result.returncode, 0, result.stderr)
         events = self.events()
         self.assert_downloads(self.image)
         self.assertEqual([event["scan"] for event in events if "scan" in event], [self.environment["IMAGE_REFERENCE"]])
+
+    def test_java_baseline_and_candidate_use_the_same_resolved_profile(self) -> None:
+        shutil.copy2(ROOT / ".github/workflows/build.yml", self.baseline_workflow)
+        outputs = self.resolve()
+        profiles = self.runner / "dependency-health-inputs"
+        baseline = json.loads((profiles / "comparison-inputs.json").read_text())["scanner"]
+        candidate = json.loads((profiles / "candidate-inputs.json").read_text())["scanner"]
+        self.assertEqual(baseline, candidate)
+        self.assertEqual(baseline["java_database_sha256"], outputs["trivy_java_db_sha256"])
 
     def test_dependency_dates_follow_the_pin_across_runner_dates(self) -> None:
         first = self.resolve()

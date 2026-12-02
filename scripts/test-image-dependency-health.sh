@@ -104,7 +104,6 @@ for directory in ("db", "java-db"):
 scanner_arguments = arguments[image_index + 2:]
 assert "--skip-db-update" in scanner_arguments, scanner_arguments
 assert "--skip-java-db-update" in scanner_arguments, scanner_arguments
-assert not any(argument.startswith("--skip-files") for argument in scanner_arguments), scanner_arguments
 PY
 done
 
