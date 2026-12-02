@@ -47,6 +47,7 @@ docker | remote)
     --workdir /tmp
     --tmpfs /root/.cache/trivy
     --volume "${cache_directory}/db:/root/.cache/trivy/db:ro"
+    --volume "${cache_directory}/java-db:/root/.cache/trivy/java-db:ro"
     --volume "${output_directory}:/output"
   )
   if [[ "${image_source}" == "docker" ]]; then
@@ -62,8 +63,6 @@ docker | remote)
     --ignore-unfixed \
     --scanners vulnerability \
     --severity LOW,MEDIUM,HIGH,CRITICAL \
-    --skip-files /usr/share/java/gettext.jar \
-    --skip-files /usr/share/java/libintl-0.21.jar \
     --skip-db-update \
     --skip-java-db-update \
     --skip-version-check \

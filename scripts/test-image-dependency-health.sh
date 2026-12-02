@@ -63,9 +63,8 @@ EOF
 EOF
 }
 
-# Exercise the scanner command so comments and shell formatting cannot stand
-# in for the two intentional gettext exclusions. No Docker daemon is needed.
-mkdir -p "${test_root}/bin" "${test_root}/cache"
+# Capture the actual Docker call to check offline advisory database reuse.
+mkdir -p "${test_root}/bin" "${test_root}/cache/"{db,java-db}
 cat >"${test_root}/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -92,24 +91,19 @@ for image_source in docker remote; do
   bash "${scan_tool}" candidate-image "${candidate_commit}" "${baseline_commit}" \
     image:runtime:linux/amd64 "${image_source}" "${test_root}/scan-${image_source}"
 
-  python3 - "${test_root}/scanner-arguments.txt" "${trivy_image}" <<'PY'
+  python3 - "${test_root}/scanner-arguments.txt" "${trivy_image}" "${test_root}/cache" <<'PY'
 from pathlib import Path
 import sys
 
 arguments = Path(sys.argv[1]).read_bytes().decode().split("\0")[:-1]
 image_index = arguments.index(sys.argv[2])
 assert arguments[image_index + 1] == "image", arguments
+volumes = [arguments[index + 1] for index, argument in enumerate(arguments[:image_index]) if argument == "--volume"]
+for directory in ("db", "java-db"):
+    assert f"{sys.argv[3]}/{directory}:/root/.cache/trivy/{directory}:ro" in volumes, volumes
 scanner_arguments = arguments[image_index + 2:]
-skipped_files = []
-for index, argument in enumerate(scanner_arguments):
-    if argument == "--skip-files":
-        skipped_files.extend(scanner_arguments[index + 1].split(","))
-    elif argument.startswith("--skip-files="):
-        skipped_files.extend(argument.split("=", 1)[1].split(","))
-assert sorted(skipped_files) == [
-    "/usr/share/java/gettext.jar",
-    "/usr/share/java/libintl-0.21.jar",
-], f"unexpected scanner file exclusions: {skipped_files}"
+assert "--skip-db-update" in scanner_arguments, scanner_arguments
+assert "--skip-java-db-update" in scanner_arguments, scanner_arguments
 PY
 done
 

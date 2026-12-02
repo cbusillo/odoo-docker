@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -16,6 +17,13 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())
 VARIANTS = json.loads((ROOT / "image-variants.json").read_text())
 DEPENDENCY_REFRESH = "2025-01-01T12:34:56Z"
+
+
+DATABASES = {"db": "trivy.db", "java-db": "trivy-java.db"}
+
+
+def database_digest(repository: str) -> str:
+    return "sha256:" + hashlib.sha256(repository.encode()).hexdigest()
 
 
 def fake_tool(name: str, arguments: list[str]) -> int:
@@ -46,9 +54,16 @@ def fake_tool(name: str, arguments: list[str]) -> int:
             return 0
         if arguments[0] in {"fetch", "cat-file"}:
             return 0
+        if arguments[0] == "grep":
+            _, _, needle, _, _, path = arguments
+            baseline_source = Path(os.environ["BASELINE_ROOT"]) / path
+            return int(re.search(needle, baseline_source.read_text(), re.MULTILINE) is None)
         if arguments[0] == "diff":
             return 1
         raise ValueError(f"Unexpected Git command: {arguments}")
+    if name == "docker" and arguments[:3] == ["buildx", "imagetools", "inspect"]:
+        print(database_digest(arguments[3].rsplit(":", 1)[0]))
+        return 0
     if name != "docker" or arguments[0] != "run":
         raise ValueError(f"Unexpected command: {name} {arguments}")
     if any(argument.startswith("ubuntu:") for argument in arguments):
@@ -62,13 +77,18 @@ def fake_tool(name: str, arguments: list[str]) -> int:
     if "--version" in arguments:
         print(json.dumps({"Version": image.split(":", 1)[1].split("@", 1)[0]}))
         return 0
-    if "--download-db-only" in arguments:
+    database = next((kind for kind in DATABASES if f"--download-{kind}-only" in arguments), None)
+    if database is not None:
+        pinned = arguments[arguments.index(f"--{database}-repository") + 1]
+        repository, _, digest = pinned.partition("@")
+        if digest != database_digest(repository):
+            raise ValueError(f"Unexpected database reference: {pinned}")
         cache = Path(
             next(volume.removesuffix(":/root/.cache/trivy") for volume in volumes if volume.endswith(":/root/.cache/trivy"))
         )
-        (cache / "db").mkdir(parents=True, exist_ok=True)
-        (cache / "db/trivy.db").write_bytes(image.encode())
-        event = {"download": image}
+        (cache / database).mkdir(parents=True, exist_ok=True)
+        (cache / database / DATABASES[database]).write_bytes(f"{image}/{database}".encode())
+        event = {"download": image, "database": database}
     else:
         output = Path(next(volume.removesuffix(":/output") for volume in volumes if volume.endswith(":/output")))
         report = json.loads(os.environ["FAKE_SCAN_REPORT"])
@@ -103,6 +123,9 @@ class VerificationHealthTest(unittest.TestCase):
         self.baseline = self.root / "baseline"
         (self.baseline / "scripts").mkdir(parents=True)
         shutil.copy2(ROOT / "scripts/image-dependency-health.py", self.baseline / "scripts/image-dependency-health.py")
+        self.baseline_workflow = self.baseline / ".github/workflows/build.yml"
+        self.baseline_workflow.parent.mkdir(parents=True)
+        self.baseline_workflow.write_text("scanner:\n  skip_java_database: true\n")
         shutil.copy2(ROOT / "Dockerfile", self.workspace / "Dockerfile")
         (self.workspace / "dependency-refresh.txt").write_text(f"{DEPENDENCY_REFRESH}\n")
         for name in ("docker", "git", "date", "sha256sum"):
@@ -125,6 +148,7 @@ class VerificationHealthTest(unittest.TestCase):
             GITHUB_OUTPUT=str(self.output),
             TRIVY_IMAGE=self.image,
             BASELINE_COMMIT="1" * 40,
+            BASELINE_ROOT=str(self.baseline),
             SOURCE_COMMIT="2" * 40,
             DEPENDENCY_HEALTH_REPOSITORY="example/images",
             FAKE_BASE_IMAGE=self.image,
@@ -175,6 +199,10 @@ class VerificationHealthTest(unittest.TestCase):
     def events(self) -> list[dict[str, str]]:
         return [json.loads(line) for line in Path(self.environment["FAKE_DOCKER_TRACE"]).read_text().splitlines()]
 
+    def assert_downloads(self, *images: str) -> None:
+        downloads = [(event["download"], event["database"]) for event in self.events() if "download" in event]
+        self.assertCountEqual(downloads, [(image, database) for image in images for database in DATABASES])
+
     def snapshot(self, *, vulnerable: bool) -> None:
         root = Path(self.environment["HEALTH_ROOT"]) / "candidate"
         root.mkdir(parents=True, exist_ok=True)
@@ -211,14 +239,27 @@ class VerificationHealthTest(unittest.TestCase):
         )
 
     def test_same_image_reuses_resolved_database_and_scans_candidate_once(self) -> None:
-        self.resolve()
-        inputs = json.loads((self.runner / "dependency-health-inputs/comparison-inputs.json").read_text())
+        outputs = self.resolve()
+        profiles = self.runner / "dependency-health-inputs"
+        inputs = json.loads((profiles / "comparison-inputs.json").read_text())
+        candidate = json.loads((profiles / "candidate-inputs.json").read_text())
+        self.assertIsNone(inputs["scanner"]["java_database_sha256"])
+        self.assertEqual(candidate["scanner"]["java_database_sha256"], outputs["trivy_java_db_sha256"])
         self.assertEqual(inputs["python_versions"], {variant["series"]: variant["python_version"] for variant in VARIANTS})
         result = self.run_script(self.step("verify", "candidate_absolute"))
         self.assertEqual(result.returncode, 0, result.stderr)
         events = self.events()
-        self.assertEqual([event["download"] for event in events if "download" in event], [self.image])
+        self.assert_downloads(self.image)
         self.assertEqual([event["scan"] for event in events if "scan" in event], [self.environment["IMAGE_REFERENCE"]])
+
+    def test_java_baseline_and_candidate_use_the_same_resolved_profile(self) -> None:
+        shutil.copy2(ROOT / ".github/workflows/build.yml", self.baseline_workflow)
+        outputs = self.resolve()
+        profiles = self.runner / "dependency-health-inputs"
+        baseline = json.loads((profiles / "comparison-inputs.json").read_text())["scanner"]
+        candidate = json.loads((profiles / "candidate-inputs.json").read_text())["scanner"]
+        self.assertEqual(baseline, candidate)
+        self.assertEqual(baseline["java_database_sha256"], outputs["trivy_java_db_sha256"])
 
     def test_dependency_dates_follow_the_pin_across_runner_dates(self) -> None:
         first = self.resolve()
@@ -293,9 +334,7 @@ class VerificationHealthTest(unittest.TestCase):
         result = self.run_script(self.step("verify", "candidate_absolute"))
         self.assertEqual(result.returncode, 0, result.stderr)
         events = self.events()
-        self.assertEqual(
-            [event["download"] for event in events if "download" in event], [self.environment["FAKE_BASE_IMAGE"], self.image]
-        )
+        self.assert_downloads(self.environment["FAKE_BASE_IMAGE"], self.image)
         self.assertEqual(
             [event for event in events if "scan" in event], [{"scan": self.environment["IMAGE_REFERENCE"], "scanner": self.image}]
         )
@@ -339,10 +378,16 @@ class VerificationHealthTest(unittest.TestCase):
 
     def test_changed_database_fails_before_scan(self) -> None:
         self.resolve()
-        (Path(self.environment["BASE_TRIVY_CACHE_DIR"]) / "db/trivy.db").write_bytes(b"changed")
-        result = self.run_script(self.step("verify", "candidate_absolute"))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertFalse(any("scan" in event for event in self.events()))
+        cache = Path(self.environment["BASE_TRIVY_CACHE_DIR"])
+        for directory, filename in DATABASES.items():
+            with self.subTest(database=directory):
+                database = cache / directory / filename
+                original = database.read_bytes()
+                database.write_bytes(b"changed")
+                result = self.run_script(self.step("verify", "candidate_absolute"))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(any("scan" in event for event in self.events()))
+                database.write_bytes(original)
 
     def test_changed_second_database_fails_before_scan(self) -> None:
         self.resolve(different_scanner=True)
@@ -368,10 +413,7 @@ class VerificationHealthTest(unittest.TestCase):
         self.resolve(different_scanner=True)
         result = self.run_script(self.step("verify", "candidate_absolute"))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            [event["download"] for event in self.events() if "download" in event],
-            [self.environment["FAKE_BASE_IMAGE"], self.image],
-        )
+        self.assert_downloads(self.environment["FAKE_BASE_IMAGE"], self.image)
         self.assertEqual(
             [event for event in self.events() if "scan" in event],
             [{"scan": self.environment["IMAGE_REFERENCE"], "scanner": self.image}],
@@ -385,7 +427,7 @@ class VerificationHealthTest(unittest.TestCase):
         result = self.run_script(self.step("verify", "candidate_absolute"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(any("scan" in event for event in self.events()))
-        self.assertEqual(len([event for event in self.events() if "download" in event]), 1)
+        self.assert_downloads(self.image)
         self.assertNotIn("candidate_scan_configuration_sha256", outputs)
 
     def test_invalid_scanner_fails_before_resolving_packages(self) -> None:
