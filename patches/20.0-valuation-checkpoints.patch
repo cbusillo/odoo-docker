@@ -566,3 +566,12 @@
 +    if not sql.column_exists(cr, "product_value", "after_move_cost"):
 +        sql.create_column(cr, "product_value", "after_move_cost", "numeric")
 +        cr.execute("UPDATE product_value SET after_move_cost = value WHERE after_move_id IS NOT NULL")
+--- a/addons/stock_account/tests/test_lot_valuation.py
++++ b/addons/stock_account/tests/test_lot_valuation.py
+@@ -854,4 +854,5 @@
+-        product.standard_price = 15
++        with freeze_time(out.date):
++            product.standard_price = 15
+         self.assertEqual(out.value, -60)
+         self.assertEqual(lot1.product_qty, 6)
+         self.assertEqual(lot1.total_value, 90)
