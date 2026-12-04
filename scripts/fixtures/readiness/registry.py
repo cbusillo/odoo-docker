@@ -17,7 +17,7 @@ def check_registry(env: Environment) -> None:
     root = Path("/fixture")
     contract = json.loads((root / "contract.json").read_text())
     observations = json.loads((root / "observations.json").read_text())
-    req = getattr(http, "requestlib", http).Request(
+    req: "controller_module.RoutedRequest" = getattr(http, "requestlib", http).Request(
         WerkzeugRequest.from_values(
             method="POST",
             data=json.dumps({"contract": contract, "observations": observations}),
@@ -27,7 +27,7 @@ def check_registry(env: Environment) -> None:
     )
     req.db, req.env, req.registry = env.cr.dbname, env, env.registry
     controller = controller_module.LaunchplaneRuntimeHealthController()
-    request_bound = controller.launchplane_readiness.original_routing["max_content_length"]
+    request_bound = controller_module.READINESS_REQUEST_LIMIT_BYTES
     body = json.dumps({"contract": contract, "observations": observations}, separators=(",", ":")).encode()
     opener = build_opener(ProxyHandler({}))
     for size in (request_bound, request_bound + 1):

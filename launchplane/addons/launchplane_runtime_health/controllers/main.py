@@ -4,6 +4,7 @@ import json
 import logging
 import os
 from ipaddress import ip_address
+from typing import TYPE_CHECKING, cast
 
 import psycopg2
 from odoo import http
@@ -12,6 +13,12 @@ from odoo.tools import config
 from urllib3.util import parse_url
 
 from .readiness import ReadinessFailure, validate_contract, validate_observations
+
+if TYPE_CHECKING:
+    from odoo.http import Request
+
+    class RoutedRequest(Request):
+        db: str | None
 
 RUNTIME_IDENTITY_ENV_KEY = "LAUNCHPLANE_RUNTIME_IDENTITY_JSON"
 READINESS_REQUEST_LIMIT_BYTES = 1024 * 1024
@@ -64,7 +71,7 @@ class LaunchplaneRuntimeHealthController(http.Controller):
                 raise ReadinessFailure("host_mismatch")
             database = contract["database"]
             if (
-                request.db != database
+                cast("RoutedRequest", request).db != database
                 or request.httprequest.headers.get("X-Odoo-Database") != database
                 or getattr(http, "router", http).db_filter([database], host=contract["host"]) != [database]
                 or request.httprequest.cookies

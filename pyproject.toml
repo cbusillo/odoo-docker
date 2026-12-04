@@ -11,6 +11,11 @@ dev = [
     "psycopg2-binary>=2.9.10",
     "werkzeug>=3.1.9",
 ]
+inspection = [
+    "freezegun>=1.5.1",
+    "types-psycopg2>=2.9.21.20261204",
+    "urllib3>=2.8.0",
+]
 
 [tool.uv]
 package = false
