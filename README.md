@@ -48,44 +48,17 @@ helpers and native PyCharm inspections. This environment does not determine
 image dependencies. The Docker build excludes `.venv`, `pyproject.toml`, and
 `uv.lock` from its context.
 
-The inspection helper prepares an ignored project model and interpreter for
-each worktree using `.github/github.json`. Shared inspection profiles, scopes,
-and repository-local VCS mappings remain versioned; sibling checkouts and SDK
-paths do not.
+Run `qualityGate.inspection.prepare` from
+[`.github/github.json`](.github/github.json) in the exact checkout before
+opening it in PyCharm. The command uses Devkit to resolve the Dockerfile's
+Odoo source revision and export its source and community addon stages with
+Docker Buildx. The sources live in the external Devkit cache and appear as
+content roots alongside this checkout's runtime health addon and test
+fixtures. The inspector selects its own profile.
 
-The runtime health addon also needs real Odoo 20 source for import resolution.
-Choose a clean external checkout at an exact reviewed commit, then expose that
-source to this worktree's interpreter before running the inspection helper:
-
-```bash
-ODOO_IDE_SOURCE=/absolute/path/to/odoo \
-ODOO_IDE_COMMIT='<full-40-character-commit>' \
-uv run --locked python - <<'PY'
-import os
-from pathlib import Path
-import subprocess
-import sysconfig
-
-source = Path(os.environ["ODOO_IDE_SOURCE"]).resolve()
-expected = os.environ["ODOO_IDE_COMMIT"]
-assert len(expected) == 40 and all(c in "0123456789abcdef" for c in expected)
-assert not source.is_relative_to(Path.cwd().resolve())
-assert (source / "odoo/http.py").is_file()
-assert subprocess.check_output(
-    ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
-).strip() == expected
-assert not subprocess.check_output(
-    ["git", "-C", str(source), "status", "--porcelain"], text=True
-)
-Path(sysconfig.get_path("purelib"), "odoo-ide-source.pth").write_text(
-    str(source) + "\n", encoding="utf-8"
-)
-PY
-```
-
-Keep the source checkout outside the inspected project. This supplies the
-actual framework API without copying upstream source or adding import stubs to
-the image repository.
+If this checkout has a local `odoo-ide-source.pth` from the previous setup,
+remove it from the virtual environment so PyCharm sees only the build's Odoo
+source.
 
 ## Devtools Addon Paths
 
