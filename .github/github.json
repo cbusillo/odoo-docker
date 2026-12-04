@@ -44,17 +44,7 @@
         "directory",
         "whole_project"
       ],
-      "prepare": {
-        "python": {
-          "version": "3.13",
-          "moduleName": "odoo-docker",
-          "sync": true,
-          "requiredGeneratedState": [
-            ".venv",
-            ".idea"
-          ]
-        }
-      }
+      "prepare": "uv run --locked --python 3.13 --with 'odoo-devkit @ git+https://github.com/cbusillo/odoo-devkit.git@652b0b5c47a84acf215a39e831629d2f3c076e78' platform workspace prepare-ide"
     },
     "docsRequiredWhen": [
       "behavior changes",
