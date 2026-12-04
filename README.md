@@ -43,8 +43,9 @@ Local builds select it from
 
 ## Local Python Inspections
 
-`uv sync --locked` installs the development-only dependencies for the Python
-helpers and native PyCharm inspections. This environment does not determine
+`uv sync --locked` installs the development dependencies for the Python
+helpers. The preparation command also syncs the locked `inspection` group
+for native PyCharm inspections. This environment does not determine
 image dependencies. The Docker build excludes `.venv`, `pyproject.toml`, and
 `uv.lock` from its context.
 
@@ -54,7 +55,9 @@ opening it in PyCharm. Devkit resolves the current revision for the
 Dockerfile's `ODOO_SOURCE_REF` and exports the source and community addon
 stages with Docker Buildx. The sources live in the external Devkit cache and appear as
 content roots alongside this checkout's runtime health addon and test
-fixtures. The catalog inspector selects its profile when it opens the copy.
+fixtures. The standalone readiness and valuation shell fixtures declare their
+addon context in non-installable manifests. The catalog inspector selects its
+profile when it opens the copy.
 
 If this checkout has a local `odoo-ide-source.pth` from the previous setup,
 remove it from the virtual environment so PyCharm sees only the build's Odoo

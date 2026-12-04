@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -25,9 +26,10 @@ def check_registry(env: Environment) -> None:
             environ_overrides={"REMOTE_ADDR": "127.0.0.1"},
         )
     )
+    req = cast("controller_module.RoutedRequest", req)
     req.db, req.env, req.registry = env.cr.dbname, env, env.registry
     controller = controller_module.LaunchplaneRuntimeHealthController()
-    request_bound = controller.launchplane_readiness.original_routing["max_content_length"]
+    request_bound = controller_module.READINESS_REQUEST_LIMIT_BYTES
     body = json.dumps({"contract": contract, "observations": observations}, separators=(",", ":")).encode()
     opener = build_opener(ProxyHandler({}))
     for size in (request_bound, request_bound + 1):

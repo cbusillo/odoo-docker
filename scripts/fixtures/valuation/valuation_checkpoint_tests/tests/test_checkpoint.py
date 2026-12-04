@@ -633,7 +633,9 @@ class TestValuationCheckpoint(TestStockValuationCommon):
             with self.subTest(lot_valuated=lot_valuated), self.cr.savepoint():
                 product = self.product_avco.copy({"tracking": "lot" if lot_valuated else False, "lot_valuated": lot_valuated})
                 lot = (
-                    self.env["stock.lot"].create({"name": "Ordinary seed lot", "product_id": product.id}) if lot_valuated else False
+                    self.env["stock.lot"].create({"name": "Ordinary seed lot", "product_id": product.id})
+                    if lot_valuated
+                    else self.env["stock.lot"]
                 )
                 move_values = {"lot_ids": lot} if lot else {}
                 for index, cost in enumerate((10, 30, 50)):
