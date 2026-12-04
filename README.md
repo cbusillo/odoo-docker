@@ -50,11 +50,11 @@ image dependencies. The Docker build excludes `.venv`, `pyproject.toml`, and
 
 Run `qualityGate.inspection.prepare` from
 [`.github/github.json`](.github/github.json) in the exact checkout before
-opening it in PyCharm. The command uses Devkit to resolve the Dockerfile's
-Odoo source revision and export its source and community addon stages with
-Docker Buildx. The sources live in the external Devkit cache and appear as
+opening it in PyCharm. Devkit resolves the current revision for the
+Dockerfile's `ODOO_SOURCE_REF` and exports the source and community addon
+stages with Docker Buildx. The sources live in the external Devkit cache and appear as
 content roots alongside this checkout's runtime health addon and test
-fixtures. The inspector selects its own profile.
+fixtures. The catalog inspector selects its profile when it opens the copy.
 
 If this checkout has a local `odoo-ide-source.pth` from the previous setup,
 remove it from the virtual environment so PyCharm sees only the build's Odoo
