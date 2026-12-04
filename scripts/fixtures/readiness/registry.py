@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -17,7 +18,7 @@ def check_registry(env: Environment) -> None:
     root = Path("/fixture")
     contract = json.loads((root / "contract.json").read_text())
     observations = json.loads((root / "observations.json").read_text())
-    req: "controller_module.RoutedRequest" = getattr(http, "requestlib", http).Request(
+    req = getattr(http, "requestlib", http).Request(
         WerkzeugRequest.from_values(
             method="POST",
             data=json.dumps({"contract": contract, "observations": observations}),
@@ -25,6 +26,7 @@ def check_registry(env: Environment) -> None:
             environ_overrides={"REMOTE_ADDR": "127.0.0.1"},
         )
     )
+    req = cast("controller_module.RoutedRequest", req)
     req.db, req.env, req.registry = env.cr.dbname, env, env.registry
     controller = controller_module.LaunchplaneRuntimeHealthController()
     request_bound = controller_module.READINESS_REQUEST_LIMIT_BYTES
