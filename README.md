@@ -130,9 +130,10 @@ It also restores Audit Log wrappers when an automation rule change rolls back
 and Odoo rebuilds the worker's model methods.
 
 The 20.0 images carry OCA Helpdesk (`helpdesk_mgmt`, AGPL-3) from the
-[20.0 migration PR](https://github.com/OCA/helpdesk/pull/1132), pinned by
-`OCA_HELPDESK_REV`. The module includes the customer ticket portal, and each
-product can install it explicitly.
+[20.0 migration PR](https://github.com/OCA/helpdesk/pull/1132). The
+[fork tag `odoo-docker-helpdesk-20.0-1`](https://github.com/cbusillo/helpdesk/tree/odoo-docker-helpdesk-20.0-1)
+keeps `OCA_HELPDESK_REV` reachable if the upstream PR is rewritten. The module
+includes the customer ticket portal, and each product can install it explicitly.
 
 `launchplane_runtime_health` is loaded as a server-wide module by default. It
 exposes `GET /launchplane/health` with `auth="none"` and `save_session=False`
@@ -527,6 +528,11 @@ into one pull request.
 Renovate also checks the `20.0` branch tips for the Dockerfile addon pins
 listed in `renovate.json` and groups their commit updates into a weekly pull
 request. Pins from unmerged upstream pull requests stay outside that list.
+To update Helpdesk before the migration merges, create a new permanent tag on
+the fork for the replacement commit and update the tag link and
+`OCA_HELPDESK_REV`. Keep existing tags in place. Once the migration merges,
+switch `OCA_HELPDESK_REPOSITORY` back to OCA and pin the reviewed commit from
+OCA's `20.0` branch.
 
 ## Build
 
