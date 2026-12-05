@@ -532,7 +532,8 @@ To update Helpdesk before the migration merges, create a new permanent tag on
 the fork for the replacement commit and update the tag link and
 `OCA_HELPDESK_REV`. Keep existing tags in place. Once the migration merges,
 switch `OCA_HELPDESK_REPOSITORY` back to OCA and pin the reviewed commit from
-OCA's `20.0` branch.
+OCA's `20.0` branch. Replace the fork-tag note above and add Helpdesk to the
+Dockerfile addon-pin matcher in `renovate.json` so Renovate tracks the upstream branch.
 
 ## Build
 
