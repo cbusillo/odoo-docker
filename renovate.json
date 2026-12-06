@@ -29,6 +29,7 @@
       "versioningTemplate": "exact"
     },
     {
+      "description": "Track the PostgreSQL image references in database-backed smoke scripts.",
       "customType": "regex",
       "managerFilePatterns": [
         "/^scripts\\/smoke-(db-init|valuation|readiness|websocket)\\.sh$/"
@@ -36,8 +37,7 @@
       "matchStrings": [
         "(?<depName>postgres):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
-      "datasourceTemplate": "docker",
-      "versioningTemplate": "exact"
+      "datasourceTemplate": "docker"
     }
   ],
   "customDatasources": {
