@@ -37,7 +37,7 @@ network_id="$(docker network create --internal "$name")"
 echo "Valuation network: $network_id"
 db_id="$(docker create --name "${name}-db" --network "$name" \
   -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=synthetic-valuation \
-  ghcr.io/baosystems/postgis:17-3.5)"
+  postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)"
 docker inspect --format 'Valuation database: {{.Id}} mounts: {{json .Mounts}}' "$db_id"
 docker start "$db_id" >/dev/null
 for _ in {1..60}; do

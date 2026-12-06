@@ -27,6 +27,17 @@
       "datasourceTemplate": "git-refs",
       "currentValueTemplate": "20.0",
       "versioningTemplate": "exact"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts\\/smoke-(db-init|valuation|readiness|websocket)\\.sh$/"
+      ],
+      "matchStrings": [
+        "(?<depName>postgres):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "exact"
     }
   ],
   "customDatasources": {
@@ -63,6 +74,20 @@
       "matchDatasources": ["git-refs"],
       "matchManagers": ["custom.regex"],
       "groupName": "Odoo addon pins"
+    },
+    {
+      "description": "Update only the production PostgreSQL tag digest; major and base changes require coordinated migration.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "postgres"
+      ],
+      "versioning": "exact",
+      "groupName": "PostgreSQL database digest",
+      "prBodyNotes": [
+        "Coordinate this digest with cbusillo/launchplane's Odoo database pin and the shared-layer test pins before landing."
+      ]
     }
   ]
 }
