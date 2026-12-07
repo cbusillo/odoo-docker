@@ -173,11 +173,11 @@ RUN --mount=type=cache,id=apt-archives-${TARGETARCH},target=/var/cache/apt,shari
       && [ -n "${POSTGRESQL_CLIENT_COMMON_VERSION:-}" ] \
       && [ -n "${POSTGRESQL_LIBPQ_VERSION:-}" ]; then \
       apt-get install -y --no-install-recommends \
-        "postgresql-client-17=${POSTGRESQL_CLIENT_VERSION}" \
+        "postgresql-client-19=${POSTGRESQL_CLIENT_VERSION}" \
         "postgresql-client-common=${POSTGRESQL_CLIENT_COMMON_VERSION}" \
         "libpq5=${POSTGRESQL_LIBPQ_VERSION}"; \
     else \
-      apt-get install -y --no-install-recommends postgresql-client-17; \
+      apt-get install -y --no-install-recommends postgresql-client-19; \
     fi
 
 COPY --from=wkhtmltox /wkhtmltox/wkhtmltox.deb /tmp/wkhtmltox.deb
