@@ -42,10 +42,10 @@ RUN if grep -Eq '^version_info = \(20,' odoo/odoo/release.py; then \
 FROM --platform=$BUILDPLATFORM alpine/git:v2.54.1@sha256:27279f417b0d0f6267fe22468fb12ecc2dd84783e6b44a6642d1c31f61e174b7 AS community-addons
 ARG ODOO_SOURCE_REF
 ARG MUK_MODULES_REPOSITORY=https://github.com/muk-it/odoo-modules.git
-ARG MUK_MODULES_REV=e1e2fa44eb060aa9370ddb32feff651c28345999
+ARG MUK_MODULES_REV=209976f54fafb58e7a61412cc922261e0ea810ef
 ARG MUK_THEME_MODULES="muk_web_theme muk_web_utils muk_web_group muk_web_chatter muk_web_dialog muk_web_appsbar muk_web_colors muk_web_refresh muk_web_list_column muk_web_list_mode"
 ARG OCA_KNOWLEDGE_REPOSITORY=https://github.com/OCA/knowledge.git
-ARG OCA_KNOWLEDGE_REV=87b058922c0cf980ddfb4b6341f3de805a3ad476
+ARG OCA_KNOWLEDGE_REV=24f63b008632f58bcac0e78fcb4f0e55f1507d65
 ARG OCA_KNOWLEDGE_MODULES="document_page document_knowledge"
 ARG OCA_WEB_REPOSITORY=https://github.com/OCA/web.git
 ARG OCA_WEB_REV=2486b3af84d34e4944f7dc3b8a3453ca2ecd0291

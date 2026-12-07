@@ -76,6 +76,12 @@
       "groupName": "Odoo addon pins"
     },
     {
+      "description": "product_sequence (OCA/product-attribute#2445) and auditlog (OCA/server-tools#3771) are pinned to unmerged OCA 20.0 ports that the 20.0 branch heads do not have. Drop each repository here when its port merges.",
+      "matchDatasources": ["git-refs"],
+      "matchDepNames": ["OCA/product-attribute", "OCA/server-tools"],
+      "enabled": false
+    },
+    {
       "description": "Update only the production PostgreSQL tag digest; major and base changes require coordinated migration.",
       "matchDatasources": [
         "docker"
