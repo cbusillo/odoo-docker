@@ -587,6 +587,10 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
 - `scripts/smoke-devtools.sh <image-reference> [odoo-series]` checks the runtime
   contract and selected series before checking the devtools image browser
   tooling and addon path setup.
+- Database-backed smoke scripts use the same PostgreSQL 17 Debian 13 image
+  digest as Launchplane's Odoo database renderer; update the digest together
+  with the production and other shared-layer pins. These tests do not require
+  PostGIS.
 - `scripts/smoke-db-init.sh <image-reference>` checks database-backed Odoo
   initialization and the installed state of `base` and `launchplane_runtime_health`,
   authenticated shell and database dump commands, and that
