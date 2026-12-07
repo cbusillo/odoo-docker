@@ -10,9 +10,9 @@ ARG RESOLVER_CUTOFF
 ARG NATIVE_BUILD_PACKAGES="build-essential libcairo2-dev libjpeg-dev libldap2-dev libsasl2-dev libssl-dev libxml2-dev libxslt1-dev pkg-config zlib1g-dev"
 
 # Keep the official uv image first so Renovate tracks it for Docker updates.
-FROM --platform=$TARGETPLATFORM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv-binary
+FROM --platform=$TARGETPLATFORM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv-binary
 
-FROM --platform=$BUILDPLATFORM alpine/git:v2.54.0@sha256:6a1fdb962814ca11508ca8d1bab94375b5b7ac4e4a9a40981c29fc32c02f095d AS odoo-source
+FROM --platform=$BUILDPLATFORM alpine/git:v2.54.1@sha256:27279f417b0d0f6267fe22468fb12ecc2dd84783e6b44a6642d1c31f61e174b7 AS odoo-source
 ARG ODOO_SOURCE_REPOSITORY
 ARG ODOO_SOURCE_REF
 ARG ODOO_SOURCE_REV
@@ -39,7 +39,7 @@ RUN if grep -Eq '^version_info = \(20,' odoo/odoo/release.py; then \
 
 # Community addons for 20.0 on the image-owned addons path. No module here auto-installs.
 # muk_web_enterprise_theme needs web_enterprise and is never copied.
-FROM --platform=$BUILDPLATFORM alpine/git:v2.54.0@sha256:6a1fdb962814ca11508ca8d1bab94375b5b7ac4e4a9a40981c29fc32c02f095d AS community-addons
+FROM --platform=$BUILDPLATFORM alpine/git:v2.54.1@sha256:27279f417b0d0f6267fe22468fb12ecc2dd84783e6b44a6642d1c31f61e174b7 AS community-addons
 ARG ODOO_SOURCE_REF
 ARG MUK_MODULES_REPOSITORY=https://github.com/muk-it/odoo-modules.git
 ARG MUK_MODULES_REV=e1e2fa44eb060aa9370ddb32feff651c28345999
