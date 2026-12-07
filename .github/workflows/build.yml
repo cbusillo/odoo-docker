@@ -207,14 +207,14 @@ jobs:
               echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt-archive.postgresql.org/pub/repos/apt noble-pgdg-archive main" \
                 >/etc/apt/sources.list.d/pgdg.list
               apt-get update >/dev/null
-              for package in postgresql-client-17 postgresql-client-common libpq5; do
+              for package in postgresql-client-19 postgresql-client-common libpq5; do
                 apt-cache madison "${package}" >"/tmp/${package}-versions"
                 IFS="|" read -r _ version _ <"/tmp/${package}-versions"
                 version="$(echo "${version}" | xargs)"
                 echo "${package}=${version}"
               done
             ')"
-          postgresql_client_version="$(sed -n 's/^postgresql-client-17=//p' <<<"${postgresql_versions}")"
+          postgresql_client_version="$(sed -n 's/^postgresql-client-19=//p' <<<"${postgresql_versions}")"
           postgresql_client_common_version="$(sed -n 's/^postgresql-client-common=//p' <<<"${postgresql_versions}")"
           postgresql_libpq_version="$(sed -n 's/^libpq5=//p' <<<"${postgresql_versions}")"
           if [ -z "${postgresql_client_version}" ] \
