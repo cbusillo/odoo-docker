@@ -780,26 +780,12 @@ validation, including rejection of malformed boxes. Community 19 is unchanged.
 The upstream `test_base:TestPdf` and `test_base:TestSignature` tests cover PDF
 handling and signature placement, including the missing-box fixture.
 
-## Native Community 20 inline defaults
-
-The normal Community 20 build carries
-[`20.0-inline-parent-context.patch`](patches/20.0-inline-parent-context.patch).
-New inline one2many records use the parent's current field defaults after queued
-changes settle, while retaining explicit Add control overrides. This prevents a
-new transfer line from keeping an older destination than its transfer header.
-Community 19, many2many selectors and record dialogs retain their existing path.
-The patch adds no fields or data migration and does not rewrite existing records.
-
-A deferred-parent native Hoot regression covers the context handoff and control
-overrides. [CM266](https://github.com/cbusillo/odoo-tenant-cm/issues/266) supplies the
-ordinary-user purchase-to-count browser consumer; downstream image adoption and
-Client/runtime qualification remain with the program lead.
-
 ## Website social URLs
 
 The Community 20 image uses the selected website’s native canonical URL as
 the default Open Graph URL. Sharing a configured homepage uses the same
 public URL as its canonical link, including Odoo’s language handling.
+Metadata built without a website keeps Odoo’s request-based URL.
 The database-init smoke exercises the rendered homepage. [Native patch](patches/20.0-website-social-url.patch)
 
 ## Website link labels
