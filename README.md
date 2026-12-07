@@ -5,9 +5,11 @@ Base Odoo runtime image.
 This repository owns the Community base runtime builds declared in
 [image-variants.json](image-variants.json). It builds a
 runtime from resolved upstream Odoo source, then layers in `uv`,
-PostgreSQL 17 client tools, and compatibility paths used by downstream
-deployment tooling. The runtime also includes the Launchplane substrate needed
-by Launchplane-managed Odoo lanes.
+PostgreSQL 19 client tools, and compatibility paths used by downstream
+deployment tooling. The 19 client dumps and restores today's PostgreSQL 17
+servers and the PostgreSQL 19 servers products move to next. The runtime
+also includes the Launchplane substrate needed by Launchplane-managed Odoo
+lanes.
 
 This repository provides a stable base runtime for downstream project images.
 

@@ -69,7 +69,7 @@ def fake_tool(name: str, arguments: list[str]) -> int:
     if any(argument.startswith("ubuntu:") for argument in arguments):
         with Path(os.environ["FAKE_DOCKER_TRACE"]).open("a") as stream:
             stream.write(json.dumps({"packages": "resolved"}) + "\n")
-        print("postgresql-client-17=17.1\npostgresql-client-common=1.0\nlibpq5=17.1")
+        print("postgresql-client-19=19.0\npostgresql-client-common=1.0\nlibpq5=19.0")
         return 0
     image = next(argument for argument in arguments if argument.startswith("aquasec/trivy:"))
     volumes = [arguments[index + 1] for index, argument in enumerate(arguments) if argument == "--volume"]
