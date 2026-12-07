@@ -50,11 +50,11 @@ ARG OCA_KNOWLEDGE_MODULES="document_page document_knowledge"
 ARG OCA_WEB_REPOSITORY=https://github.com/OCA/web.git
 ARG OCA_WEB_REV=2486b3af84d34e4944f7dc3b8a3453ca2ecd0291
 ARG OCA_PRODUCT_ATTRIBUTE_REPOSITORY=https://github.com/OCA/product-attribute.git
-ARG OCA_PRODUCT_ATTRIBUTE_REV=e0a49cc6fe3a3e02dadd62b3eeea009615c514f6
+ARG OCA_PRODUCT_ATTRIBUTE_REV=b0aa90757aea6057f764fb0938550b76a465a0a1
 ARG OCA_HELPDESK_REPOSITORY=https://github.com/cbusillo/helpdesk.git
 ARG OCA_HELPDESK_REV=32a12693e1a37ba37945873d20cf6a24e2a3cf4d
 ARG OCA_SERVER_TOOLS_REPOSITORY=https://github.com/OCA/server-tools.git
-ARG OCA_SERVER_TOOLS_REV=de5fe467f9550712deeadcf9be6736abd5fecfb0
+ARG OCA_SERVER_TOOLS_REV=5c998f430dfdb9824e3d032b0cfe58cc914bcf81
 WORKDIR /source
 COPY patches/20.0-muk-appsbar-*.patch patches/20.0-auditlog-snapshot.patch patches/20.0-product-sequence-install.patch /patches/
 RUN set -eux; \
