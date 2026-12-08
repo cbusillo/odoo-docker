@@ -578,6 +578,10 @@ jobs:
         if: matrix.target == 'runtime'
         run: scripts/smoke-db-init.sh odoo-docker:verify-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.variant.series }}-runtime
 
+      - name: Smoke test existing-database upgrade
+        if: matrix.target == 'runtime'
+        run: bash scripts/smoke-db-upgrade.sh "ghcr.io/${GITHUB_REPOSITORY}:${ODOO_SERIES}-runtime" odoo-docker:verify-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.variant.series }}-runtime
+
       - name: Smoke test native valuation checkpoints
         if: matrix.target == 'runtime'
         run: bash scripts/smoke-valuation.sh odoo-docker:verify-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.variant.series }}-runtime

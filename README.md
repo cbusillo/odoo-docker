@@ -612,6 +612,14 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   a committed automation rule change.
   When Helpdesk is packaged, the smoke also installs it and runs its upstream
   Python tests, including the customer portal tests.
+- `scripts/smoke-db-upgrade.sh <baseline-image> <candidate-image>` installs
+  Website, every image-owned addon and a base-only fixture addon with the
+  baseline image, then upgrades the installed image-owned addons and the
+  fixture, without `base`, with the candidate. The fixture adds a view in that
+  upgrade, and the smoke checks that `visibility` is NOT NULL again afterwards.
+  CI uses the published stable runtime image of the series as the baseline, so
+  a pin that breaks an existing database's release update fails before
+  products pin it.
 - `scripts/smoke-readiness.sh <runtime-image> [browser-image]` creates a fresh
   Website database on a private internal Docker network, exercises Chromium and
   real page/asset preparation, and proves readiness failures. On Odoo 20 it
@@ -795,6 +803,16 @@ website editor renames a link with one visible label. Links with those
 decorations and no single label can still have their URL edited. The readiness
 smoke runs the native Hoot regression for renaming a link that opens a new tab.
 [Native patch](patches/20.0-link-label-decoration.patch)
+
+## Upgrading databases that have Website
+
+Website makes `ir_ui_view.visibility` required. An addon that loads before
+Website can add a view during an upgrade, before Website's fields are in the
+registry, and Odoo would insert it without `visibility`. The Community 20 image
+relaxes that column's NOT NULL while such an addon loads its data, as Odoo does
+for a model the addon extends, and restores it with the default once all
+modules are loaded. The existing-database upgrade smoke covers it.
+[Native patch](patches/20.0-upgrade-view-not-null.patch)
 
 ## Security reporting
 

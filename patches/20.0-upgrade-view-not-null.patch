@@ -1,0 +1,16 @@
+diff --git a/odoo/modules/loading.py b/odoo/modules/loading.py
+--- a/odoo/modules/loading.py
++++ b/odoo/modules/loading.py
+@@ -187,6 +187,12 @@ def load_module_graph(
+             registry._models_to_check -= model_names
+             registry._setup_models__(env.cr, [])  # incremental setup
+             registry.init_models(env.cr, model_names, {'module': package.name}, update_operation == 'install')
++            if 'ir.ui.view' not in model_names:
++                # This module's data can add views before a later module, such as website,
++                # brings its required view columns into the registry. Relax those NOT NULL
++                # constraints as for an extended model; STEP 5.5 restores them.
++                env['ir.ui.view']._check_removed_columns()
++                registry._models_to_check.add('ir.ui.view')
+         elif update_module and package.state != 'to remove':
+             # The current module has simply been loaded. The models extended by this module
+             # and for which we updated the schema, must have their schema checked again.
