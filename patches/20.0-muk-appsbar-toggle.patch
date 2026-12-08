@@ -1,108 +1,38 @@
-diff --git a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.js b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.js
-index 55e93cf..0f49337 100644
---- a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.js
-+++ b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.js
-@@ -1,16 +1,42 @@
-+import { _t } from '@web/core/l10n/translation';
- import { url } from '@web/core/utils/urls';
- import { useService } from '@web/core/utils/hooks';
- import { user } from '@web/core/user';
- 
--import { Component } from '@odoo/owl';
-+import { Component, signal, untrack, useEffect } from '@odoo/owl';
-+
-+const SIDEBAR_CONTROLS = '.mk_apps_sidebar_toggle, .mk_apps_sidebar_show';
-+
-+/**
-+ * Focus the control that replaced the one a person just used, unless they
-+ * have already moved on or the replacement is hidden at this width.
-+ */
-+export function useSidebarFocus(sidebar, control, ref) {
-+    useEffect(() => {
-+        const element = ref();
-+        if (element && sidebar.focus === control) {
-+            untrack(() => {
-+                sidebar.focus = null;
-+            });
-+            const active = document.activeElement;
-+            const fromControl = !active || active === document.body || active.matches(SIDEBAR_CONTROLS);
-+            if (fromControl && element.checkVisibility()) {
-+                element.focus();
-+            }
-+        }
-+    });
-+}
- 
- /**
-  * Sidebar listing the installed apps, with an optional company footer image.
-  */
- export class AppsBar extends Component {
-     static template = 'muk_web_appsbar.AppsBar';
-+    toggle = signal.ref();
-     setup() {
-         this.appMenuService = useService('app_menu');
-+        this.sidebar = this.appMenuService.sidebar;
-+        useSidebarFocus(this.sidebar, 'bar', this.toggle);
-         if (user.activeCompany.has_appsbar_image) {
-             this.sidebarImageUrl = url('/web/image', {
-                 model: 'res.company',
-@@ -19,4 +45,7 @@ export class AppsBar extends Component {
-             });
-         }
-     }
-+    get toggleLabel() {
-+        return this.sidebar.type === 'small' ? _t('Hide the app bar') : _t('Make the app bar small');
-+    }
- }
 diff --git a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss
-index 4f11e1c..c3b3cf5 100644
+index 4f11e1c..7281783 100644
 --- a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss
 +++ b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss
-@@ -85,3 +85,39 @@
+@@ -85,3 +85,25 @@
          --mk-sidebar-width: 0;
      }
  }
 +
-+.mk_apps_sidebar_controls {
-+    display: flex;
-+    justify-content: flex-end;
-+    padding: 6px var(--mk-appbar-inset, 8px) 0;
-+    + .mk_apps_sidebar_menu {
-+        margin-bottom: auto;
-+    }
-+}
 +.mk_apps_sidebar_toggle {
 +    display: flex;
-+    padding: 4px;
-+    border-radius: 6px;
-+    color: $mk-appbar-color;
-+    &:hover,
-+    &:focus-visible {
-+        background: $mk-appbar-hover;
-+        color: #ffffff;
-+    }
++    align-items: center;
++    padding: 0 8px;
 +}
-+.mk_sidebar_type_small .mk_apps_sidebar_controls {
-+    justify-content: center;
-+}
-+.o_home_menu_background .mk_apps_sidebar_show {
++.o_home_menu_background .mk_apps_sidebar_toggle {
 +    display: none;
 +}
-+@include media-breakpoint-down(lg) {
-+    .mk_apps_sidebar_controls {
-+        display: none;
++@include media-breakpoint-only(md) {
++    .mk_sidebar_type_large,
++    .mk_sidebar_type_small {
++        .mk_apps_sidebar_toggle {
++            display: none;
++        }
 +    }
 +}
 +@include media-breakpoint-down(md) {
-+    .mk_apps_sidebar_show {
++    .mk_apps_sidebar_toggle {
 +        display: none;
 +    }
 +}
 diff --git a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.xml b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.xml
-index 1b4bb99..ec3f066 100644
+index 1b4bb99..878b536 100644
 --- a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.xml
 +++ b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.xml
-@@ -3,13 +3,32 @@
+@@ -3,13 +3,18 @@
  <templates xml:space="preserve">
  
  	<t t-name="muk_web_appsbar.AppsBar">
@@ -110,23 +40,9 @@ index 1b4bb99..ec3f066 100644
 +		<div
 +			id="mk_apps_sidebar"
 +			class="mk_apps_sidebar_panel d-print-none"
-+			t-att-inert="this.sidebar.type === 'invisible' ? '' : undefined"
++			t-att-inert="this.appMenuService.sidebar.type === 'invisible' ? '' : undefined"
 +		>
  			<div class="mk_apps_sidebar">
-+				<div t-if="this.sidebar.type !== 'invisible'" class="mk_apps_sidebar_controls">
-+					<button
-+						t-ref="this.toggle"
-+						type="button"
-+						class="mk_apps_sidebar_toggle btn border-0"
-+						t-att-title="this.toggleLabel"
-+						t-att-aria-label="this.toggleLabel"
-+						aria-controls="mk_apps_sidebar"
-+						t-att-aria-disabled="this.sidebar.saving ? 'true' : 'false'"
-+						t-on-click="() => this.appMenuService.cycleSidebar()"
-+					>
-+						<i class="oi" t-att-data-icon="this.sidebar.type === 'small' ? 'left_panel_close' : 'chevron_backward'" aria-hidden="true"/>
-+					</button>
-+				</div>
  				<ul class="mk_apps_sidebar_menu">
  				    <t t-foreach="this.appMenuService.getAppsMenuItems()" t-as="app" t-key="app.id">
  			            <li t-attf-class="nav-item {{ app.id === this.appMenuService.getCurrentApp()?.id ? 'active' : '' }}">
@@ -136,7 +52,7 @@ index 1b4bb99..ec3f066 100644
  		            			t-att-data-menu-id="app.id"
  		            			t-att-data-menu-xmlid="app.xmlid"
  		            			t-att-data-action-id="app.actionID"
-@@ -19,6 +38,7 @@
+@@ -19,6 +24,7 @@
  		            		>
  			                	<img
  			                		class="mk_apps_sidebar_icon"
@@ -145,39 +61,44 @@ index 1b4bb99..ec3f066 100644
  			                	/>
  						        <span class="mk_apps_sidebar_name">
 diff --git a/muk_web_appsbar/static/src/webclient/layout/layout.js b/muk_web_appsbar/static/src/webclient/layout/layout.js
-index 1dc0701..3b8015c 100644
+index 1dc0701..8c2ffbe 100644
 --- a/muk_web_appsbar/static/src/webclient/layout/layout.js
 +++ b/muk_web_appsbar/static/src/webclient/layout/layout.js
-@@ -1,7 +1,10 @@
-+import { signal } from "@odoo/owl";
+@@ -1,5 +1,8 @@
++import { _t } from "@web/core/l10n/translation";
 +import { useService } from "@web/core/utils/hooks";
  import { patch } from '@web/core/utils/patch';
  
 +import { NavBar } from "@web/webclient/navbar/navbar";
  import { WebClient } from '@web/webclient/webclient';
--import { AppsBar } from '@muk_web_appsbar/webclient/appsbar/appsbar';
-+import { AppsBar, useSidebarFocus } from '@muk_web_appsbar/webclient/appsbar/appsbar';
+ import { AppsBar } from '@muk_web_appsbar/webclient/appsbar/appsbar';
  
- /** Register the AppsBar so the web client renders the sidebar. */
- patch(WebClient, {
-@@ -10,3 +13,12 @@ patch(WebClient, {
+@@ -10,3 +13,20 @@ patch(WebClient, {
          AppsBar,
      },
  });
 +
++const appsBarLabels = {
++    large: () => _t("Make the app bar small"),
++    small: () => _t("Hide the app bar"),
++    invisible: () => _t("Show the app bar"),
++};
++
++/** One top-bar button steps the app bar through Large, Small and Hidden. */
 +patch(NavBar.prototype, {
 +    setup() {
 +        super.setup(...arguments);
 +        this.appsBar = useService("app_menu");
-+        this.appsBarShow = signal.ref();
-+        useSidebarFocus(this.appsBar.sidebar, "navbar", this.appsBarShow);
++    },
++    get appsBarLabel() {
++        return appsBarLabels[this.appsBar.sidebar.type]();
 +    },
 +});
 diff --git a/muk_web_appsbar/static/src/webclient/layout/layout.xml b/muk_web_appsbar/static/src/webclient/layout/layout.xml
-index 7fca9b6..f10a5c8 100644
+index 7fca9b6..1e9f16f 100644
 --- a/muk_web_appsbar/static/src/webclient/layout/layout.xml
 +++ b/muk_web_appsbar/static/src/webclient/layout/layout.xml
-@@ -12,4 +12,26 @@
+@@ -12,4 +12,27 @@
  	    </xpath>
  	</t>
  
@@ -188,24 +109,25 @@ index 7fca9b6..f10a5c8 100644
 +    >
 +        <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="after">
 +            <button
-+                t-if="this.appsBar.sidebar.type === 'invisible'"
-+                t-ref="this.appsBarShow"
 +                type="button"
-+                class="mk_apps_sidebar_show btn border-0 text-reset flex-shrink-0"
-+                title="Show the app bar"
-+                aria-label="Show the app bar"
++                class="mk_apps_sidebar_toggle btn border-0 text-reset flex-shrink-0"
++                t-att-title="this.appsBarLabel"
++                t-att-aria-label="this.appsBarLabel"
 +                aria-controls="mk_apps_sidebar"
 +                t-att-aria-disabled="this.appsBar.sidebar.saving ? 'true' : 'false'"
 +                t-on-click="() => this.appsBar.cycleSidebar()"
 +            >
-+                <i class="oi" data-icon="left_panel_open" aria-hidden="true"/>
++                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
++                    <path t-if="this.appsBar.sidebar.type === 'large'" d="M4 4v12M16 10H7M11 6l-4 4 4 4"/>
++                    <path t-else="" d="M16 4v12M4 10h9M9 6l4 4-4 4"/>
++                </svg>
 +            </button>
 +        </xpath>
 +    </t>
 +
  </templates>
 diff --git a/muk_web_appsbar/static/src/webclient/menus/app_menu_service.js b/muk_web_appsbar/static/src/webclient/menus/app_menu_service.js
-index 25c89da..a944ccb 100644
+index 25c89da..9fe12af 100644
 --- a/muk_web_appsbar/static/src/webclient/menus/app_menu_service.js
 +++ b/muk_web_appsbar/static/src/webclient/menus/app_menu_service.js
 @@ -1,3 +1,5 @@
@@ -214,13 +136,12 @@ index 25c89da..a944ccb 100644
  import { registry } from '@web/core/registry';
  import { user } from '@web/core/user';
  
-@@ -6,10 +8,47 @@ import {
+@@ -6,10 +8,42 @@ import {
      reorderApps,
  } from '@web/webclient/menus/menu_helpers';
  
 +const sidebarClass = (type) => `mk_sidebar_type_${type}`;
 +const nextSidebarType = { large: "small", small: "invisible", invisible: "large" };
-+const sidebarControl = (type) => (type === "invisible" ? "navbar" : "bar");
 +
  export const appMenuService = {
 -    dependencies: ['menu'],
@@ -232,12 +153,8 @@ index 25c89da..a944ccb 100644
 +        const sidebar = proxy({
 +            type: type ?? "invisible",
 +            saving: false,
-+            focus: null,
 +        });
 +        function setSidebarType(type) {
-+            if (sidebarControl(type) !== sidebarControl(sidebar.type)) {
-+                sidebar.focus = sidebarControl(type);
-+            }
 +            bodyClasses.remove(sidebarClass(sidebar.type));
 +            bodyClasses.add(sidebarClass(type));
 +            sidebar.type = type;
