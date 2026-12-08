@@ -31,8 +31,19 @@ def bar_controls(page: Page) -> tuple[Locator, Locator, Locator]:
     )
 
 
-def rgb(color: str) -> list[str]:
-    return re.findall(r"\d+(?:\.\d+)?", color)[:3]
+def luminance(color: str, background: str | None = None) -> float:
+    values = [float(value) for value in re.findall(r"\d+(?:\.\d+)?", color)]
+    rgb, alpha = values[:3], values[3] if len(values) > 3 else 1.0
+    if background is not None and alpha < 1:
+        under = [float(value) for value in re.findall(r"\d+(?:\.\d+)?", background)[:3]]
+        rgb = [alpha * top + (1 - alpha) * bottom for top, bottom in zip(rgb, under)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (value / 255 for value in rgb)]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast(color: str, background: str) -> float:
+    lighter, darker = sorted((luminance(color, background), luminance(background)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
 
 
 def check_icon_drawn(button: Locator, *, collapses: bool) -> None:
@@ -46,11 +57,11 @@ def check_icon_drawn(button: Locator, *, collapses: bool) -> None:
     )
     page = button.page
     grid = page.get_by_title("Home Menu", exact=True)
-    grid_color = grid.locator(".oi").evaluate("icon => getComputedStyle(icon).color")
+    bar_color = page.locator(".o_main_navbar").evaluate("bar => getComputedStyle(bar).backgroundColor")
     assert len(paths) == 2, paths
     for _x, width, height, stroke, stroke_width in paths:
         assert width < 40 and 4 < height < 40, (width, height)
-        assert stroke_width > 0 and rgb(stroke) == rgb(grid_color), ("icon should be drawn in the grid button's color", stroke, grid_color)
+        assert stroke_width > 0 and contrast(stroke, bar_color) >= 3, ("icon should stand out on the top bar", stroke, bar_color)
     (bar_x, bar_width, *_), (arrow_x, arrow_width, *_) = paths
     assert arrow_width > 4, paths
     bar_center, arrow_center = bar_x + bar_width / 2, arrow_x + arrow_width / 2

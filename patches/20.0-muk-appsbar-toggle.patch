@@ -1,8 +1,8 @@
 diff --git a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss
-index 4f11e1c..c527b99 100644
+index 4f11e1c..5802c09 100644
 --- a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss
 +++ b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss
-@@ -85,3 +85,39 @@
+@@ -85,3 +85,42 @@
          --mk-sidebar-width: 0;
      }
  }
@@ -17,6 +17,9 @@ index 4f11e1c..c527b99 100644
 +    padding: 0 12px 0 0;
 +    margin: 0 12px 0 -8px;
 +    border: 0;
++    svg {
++        transform: none #{"/* rtl:scaleX(-1) */"};
++    }
 +    &::after {
 +        content: "";
 +        position: absolute;
