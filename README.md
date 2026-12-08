@@ -425,7 +425,8 @@ same verification gate.
   cutoff stable for PRs and branch trials. When layers rebuild, the builder
   keeps signed apt indexes and downloaded archives in its cache mounts.
   On amd64, builds use Princeton's signed Ubuntu archive and Canonical's
-  dedicated security source. On arm64, Ubuntu Ports serves the regular and
+  dedicated security source. Each CI run checks Princeton once and, when it
+  does not answer, builds from Ubuntu's own archive instead. On arm64, Ubuntu Ports serves the regular and
   security pockets.
 - PR verification and non-main branch trials can reuse the Chromium and
   FFmpeg layer across Odoo revisions when the package inputs and Playwright
