@@ -1,16 +1,33 @@
 diff --git a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss
-index 4f11e1c..7281783 100644
+index 4f11e1c..5802c09 100644
 --- a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss
 +++ b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.scss
-@@ -85,3 +85,25 @@
+@@ -85,3 +85,42 @@
          --mk-sidebar-width: 0;
      }
  }
 +
 +.mk_apps_sidebar_toggle {
++    --btn-color: var(--NavBar-entry-color, #{$o-navbar-entry-color});
++    --btn-hover-color: var(--NavBar-entry-color--hover, #{$o-navbar-entry-color--hover});
++    --btn-active-color: var(--btn-hover-color);
 +    display: flex;
 +    align-items: center;
-+    padding: 0 8px;
++    position: relative;
++    padding: 0 12px 0 0;
++    margin: 0 12px 0 -8px;
++    border: 0;
++    svg {
++        transform: none #{"/* rtl:scaleX(-1) */"};
++    }
++    &::after {
++        content: "";
++        position: absolute;
++        top: 25%;
++        bottom: 25%;
++        right: 0;
++        border-right: 1px solid color-mix(in srgb, currentColor 30%, transparent);
++    }
 +}
 +.o_home_menu_background .mk_apps_sidebar_toggle {
 +    display: none;
@@ -95,10 +112,10 @@ index 1dc0701..8c2ffbe 100644
 +    },
 +});
 diff --git a/muk_web_appsbar/static/src/webclient/layout/layout.xml b/muk_web_appsbar/static/src/webclient/layout/layout.xml
-index 7fca9b6..1e9f16f 100644
+index 7fca9b6..95a2d39 100644
 --- a/muk_web_appsbar/static/src/webclient/layout/layout.xml
 +++ b/muk_web_appsbar/static/src/webclient/layout/layout.xml
-@@ -12,4 +12,27 @@
+@@ -12,4 +12,33 @@
  	    </xpath>
  	</t>
  
@@ -110,7 +127,7 @@ index 7fca9b6..1e9f16f 100644
 +        <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="after">
 +            <button
 +                type="button"
-+                class="mk_apps_sidebar_toggle btn border-0 text-reset flex-shrink-0"
++                class="mk_apps_sidebar_toggle btn flex-shrink-0"
 +                t-att-title="this.appsBarLabel"
 +                t-att-aria-label="this.appsBarLabel"
 +                aria-controls="mk_apps_sidebar"
@@ -118,8 +135,14 @@ index 7fca9b6..1e9f16f 100644
 +                t-on-click="() => this.appsBar.cycleSidebar()"
 +            >
 +                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-+                    <path t-if="this.appsBar.sidebar.type === 'large'" d="M4 4v12M16 10H7M11 6l-4 4 4 4"/>
-+                    <path t-else="" d="M16 4v12M4 10h9M9 6l4 4-4 4"/>
++                    <t t-if="this.appsBar.sidebar.type === 'invisible'">
++                        <path d="M16 4v12"/>
++                        <path d="M4 10h9M9 6l4 4-4 4"/>
++                    </t>
++                    <t t-else="">
++                        <path d="M4 4v12"/>
++                        <path d="M16 10H7M11 6l-4 4 4 4"/>
++                    </t>
 +                </svg>
 +            </button>
 +        </xpath>
