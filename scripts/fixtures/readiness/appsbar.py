@@ -2,7 +2,14 @@ import os
 import re
 
 from chatter import open_record
-from playwright.sync_api import Locator, Page, Route, ViewportSize, expect, sync_playwright
+from playwright.sync_api import (
+    Locator,
+    Page,
+    Route,
+    ViewportSize,
+    expect,
+    sync_playwright,
+)
 
 ORIGIN = "http://fixture.invalid:8069"
 
@@ -110,8 +117,8 @@ def check_toggle(page: Page) -> None:
     expect(contacts).to_be_visible()
     expect(make_small).to_be_hidden()
     assert page.evaluate("document.activeElement === document.body || document.activeElement.checkVisibility()")
-    expect(make_small).to_have_attribute("aria-disabled", "false")
     page.set_viewport_size({"width": 1280, "height": 1000})
+    expect(make_small).to_have_attribute("aria-disabled", "false")
     make_small.click()
     expect(hide).to_have_attribute("aria-disabled", "false")
     hide.click()
