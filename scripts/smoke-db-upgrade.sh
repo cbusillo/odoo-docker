@@ -34,7 +34,7 @@ run_odoo() {
 		-e PGUSER="${db_user}" \
 		-e PGPASSWORD="${db_password}" \
 		--entrypoint /bin/bash \
-		"${image}" -ec "
+		"${image}" -eo pipefail -c "
 mkdir -p /tmp/fixture-addons
 tar -x -C /tmp/fixture-addons
 addons_path=\"\${ODOO_ADDONS_PATH},/tmp/fixture-addons\"
@@ -65,22 +65,27 @@ odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --init \"\${modules}\
   --http-interface=127.0.0.1 --stop-after-init --log-level=warn
 "
 
-# Upgrade the fixture and the installed image-owned addons, without base, as a
-# product's release update does when a new image changes them.
+# Upgrade the fixture alone, then the fixture and the installed image-owned
+# addons, without base, as a product's release update does when a new image
+# changes them.
 run_odoo "${candidate_image}" "
 q() { psql -d '${db_name}' -Atc \"\$1\"; }
+not_null() { q \"select attnotnull from pg_attribute where attrelid = 'ir_ui_view'::regclass and attname = 'visibility'\"; }
 installed=\$(q \"select count(*) from ir_module_module where state = 'installed' and name in ('website', 'upgrade_view_fixture')\")
-if [[ \"\${installed}\" != 2 ]]; then
-  echo 'Expected Website and the fixture addon to be installed' >&2
+fixture_views=\$(q \"select count(*) from ir_model_data where module = 'upgrade_view_fixture' and model = 'ir.ui.view'\")
+if [[ \"\${installed}\" != 2 || \"\${fixture_views}\" != 0 || \"\$(not_null)\" != t ]]; then
+  echo 'Expected Website and the fixture installed, no fixture view, and NOT NULL visibility' >&2
   exit 1
 fi
+odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --update upgrade_view_fixture \
+  --http-interface=127.0.0.1 --stop-after-init --log-level=warn
 shipped=\$(ls /opt/launchplane/addons | paste -sd, -)
 modules=\$(q \"select string_agg(name, ',' order by name) from ir_module_module where state = 'installed' and name = any(string_to_array('upgrade_view_fixture,\${shipped}', ','))\")
 echo \"Upgrading \${modules}\"
 odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --update \"\${modules}\" \
   --http-interface=127.0.0.1 --stop-after-init --log-level=warn
 test \"\$(q \"select count(*) from ir_model_data where module = 'upgrade_view_fixture' and name = 'view_ir_model_form'\")\" = 1
-test \"\$(q \"select attnotnull from pg_attribute where attrelid = 'ir_ui_view'::regclass and attname = 'visibility'\")\" = t
+test \"\$(not_null)\" = t
 test \"\$(q 'select count(*) from ir_ui_view where visibility is null')\" = 0
 "
 
