@@ -112,6 +112,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 COPY --from=wkhtmltox /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
+ARG UBUNTU_MIRROR
 RUN --mount=type=bind,source=scripts/configure-ubuntu-apt-sources.sh,target=/tmp/configure-ubuntu-apt-sources.sh \
     set -eux; \
     bash /tmp/configure-ubuntu-apt-sources.sh; \

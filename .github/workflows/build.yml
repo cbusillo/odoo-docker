@@ -91,6 +91,7 @@ jobs:
       contents: read
     outputs:
       apt_refresh_epoch: ${{ steps.inputs.outputs.apt_refresh_epoch }}
+      ubuntu_mirror: ${{ steps.inputs.outputs.ubuntu_mirror }}
       dependency_refresh: ${{ steps.inputs.outputs.dependency_refresh }}
       postgresql_client_common_version: ${{ steps.inputs.outputs.postgresql_client_common_version }}
       postgresql_client_version: ${{ steps.inputs.outputs.postgresql_client_version }}
@@ -194,7 +195,9 @@ jobs:
 
           apt_sources_script="${RUNNER_TEMP}/configure-ubuntu-apt-sources.sh"
           git show "${input_commit}:scripts/configure-ubuntu-apt-sources.sh" > "${apt_sources_script}"
+          ubuntu_mirror="$(bash "${apt_sources_script}" --choose)"
           postgresql_versions="$(docker run --rm --platform linux/amd64 \
+            --env "UBUNTU_MIRROR=${ubuntu_mirror}" \
             --volume /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro \
             --volume "${apt_sources_script}:/configure-ubuntu-apt-sources.sh:ro" \
             "${ubuntu_image}" \
@@ -306,6 +309,7 @@ jobs:
 
           {
             echo "apt_refresh_epoch=${apt_refresh_epoch}"
+            echo "ubuntu_mirror=${ubuntu_mirror}"
             echo "dependency_refresh=${dependency_refresh}"
             echo "postgresql_client_common_version=${postgresql_client_common_version}"
             echo "postgresql_client_version=${postgresql_client_version}"
@@ -507,6 +511,7 @@ jobs:
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
             APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
+            UBUNTU_MIRROR=${{ needs.resolve_inputs.outputs.ubuntu_mirror }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -532,6 +537,7 @@ jobs:
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
             APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
+            UBUNTU_MIRROR=${{ needs.resolve_inputs.outputs.ubuntu_mirror }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -559,6 +565,7 @@ jobs:
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
             APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
+            UBUNTU_MIRROR=${{ needs.resolve_inputs.outputs.ubuntu_mirror }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -1020,6 +1027,7 @@ jobs:
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
             APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
+            UBUNTU_MIRROR=${{ needs.resolve_inputs.outputs.ubuntu_mirror }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -1063,6 +1071,7 @@ jobs:
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
             APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
+            UBUNTU_MIRROR=${{ needs.resolve_inputs.outputs.ubuntu_mirror }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}
@@ -1106,6 +1115,7 @@ jobs:
             ODOO_SOURCE_REF=${{ matrix.variant.series }}
             ODOO_SOURCE_REV=${{ env.ODOO_SOURCE_REV }}
             APT_REFRESH_EPOCH=${{ needs.resolve_inputs.outputs.apt_refresh_epoch }}
+            UBUNTU_MIRROR=${{ needs.resolve_inputs.outputs.ubuntu_mirror }}
             POSTGRESQL_CLIENT_COMMON_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_common_version }}
             POSTGRESQL_CLIENT_VERSION=${{ needs.resolve_inputs.outputs.postgresql_client_version }}
             POSTGRESQL_LIBPQ_VERSION=${{ needs.resolve_inputs.outputs.postgresql_libpq_version }}

@@ -61,6 +61,9 @@ def fake_tool(name: str, arguments: list[str]) -> int:
         if arguments[0] == "diff":
             return 1
         raise ValueError(f"Unexpected Git command: {arguments}")
+    if name == "curl":
+        down = os.environ.get("FAKE_DOWN_MIRROR")
+        return 7 if down and any(argument.startswith(down) for argument in arguments) else 0
     if name == "docker" and arguments[:3] == ["buildx", "imagetools", "inspect"]:
         print(database_digest(arguments[3].rsplit(":", 1)[0]))
         return 0
@@ -68,7 +71,8 @@ def fake_tool(name: str, arguments: list[str]) -> int:
         raise ValueError(f"Unexpected command: {name} {arguments}")
     if any(argument.startswith("ubuntu:") for argument in arguments):
         with Path(os.environ["FAKE_DOCKER_TRACE"]).open("a") as stream:
-            stream.write(json.dumps({"packages": "resolved"}) + "\n")
+            mirror = next((argument.removeprefix("UBUNTU_MIRROR=") for argument in arguments if argument.startswith("UBUNTU_MIRROR=")), None)
+            stream.write(json.dumps({"packages": "resolved", "mirror": mirror}) + "\n")
         print("postgresql-client-19=19.0\npostgresql-client-common=1.0\nlibpq5=19.0")
         return 0
     image = next(argument for argument in arguments if argument.startswith("aquasec/trivy:"))
@@ -128,7 +132,7 @@ class VerificationHealthTest(unittest.TestCase):
         self.baseline_workflow.write_text("scanner:\n  skip_java_database: true\n")
         shutil.copy2(ROOT / "Dockerfile", self.workspace / "Dockerfile")
         (self.workspace / "dependency-refresh.txt").write_text(f"{DEPENDENCY_REFRESH}\n")
-        for name in ("docker", "git", "date", "sha256sum"):
+        for name in ("curl", "docker", "git", "date", "sha256sum"):
             path = self.bin / name
             path.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(__file__)} --fake-tool {name} "$@"\n')
             path.chmod(0o755)
@@ -260,6 +264,21 @@ class VerificationHealthTest(unittest.TestCase):
         candidate = json.loads((profiles / "candidate-inputs.json").read_text())["scanner"]
         self.assertEqual(baseline, candidate)
         self.assertEqual(baseline["java_database_sha256"], outputs["trivy_java_db_sha256"])
+
+    def test_down_mirror_moves_the_whole_build_to_the_next_mirror(self) -> None:
+        def chosen() -> str:
+            self.output.write_text("")
+            result = self.run_script(self.step("resolve_inputs", "inputs"))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            mirror = dict(line.split("=", 1) for line in self.output.read_text().splitlines())["ubuntu_mirror"]
+            self.assertEqual([event["mirror"] for event in self.events() if "packages" in event][-1], mirror)
+            return mirror
+
+        preferred = chosen()
+        self.environment["FAKE_DOWN_MIRROR"] = preferred
+        fallback = chosen()
+        self.assertTrue(fallback.startswith("https://"))
+        self.assertNotEqual(fallback, preferred)
 
     def test_dependency_dates_follow_the_pin_across_runner_dates(self) -> None:
         first = self.resolve()
