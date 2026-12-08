@@ -23,18 +23,23 @@ def check_footer(page: Page, reference_path: str) -> None:
 
 
 def bar_controls(page: Page) -> tuple[Locator, Locator, Locator]:
+    navbar = page.locator(".o_navbar")
     return (
-        page.get_by_role("button", name="Make the app bar small", exact=True),
-        page.get_by_role("button", name="Hide the app bar", exact=True),
-        page.get_by_role("button", name="Show the app bar", exact=True),
+        navbar.get_by_role("button", name="Make the app bar small", exact=True),
+        navbar.get_by_role("button", name="Hide the app bar", exact=True),
+        navbar.get_by_role("button", name="Show the app bar", exact=True),
     )
 
 
 def check_icon_drawn(button: Locator) -> None:
     expect(button).to_be_visible()
-    button.page.evaluate("document.fonts.ready.then(() => true)")
-    width = button.locator("i").evaluate("icon => icon.getBoundingClientRect().width")
-    assert 8 < width < 40, width
+    box = button.locator("svg path").evaluate(
+        "path => { const box = path.getBoundingClientRect(); return [box.width, box.height]; }",
+    )
+    assert all(8 < side < 40 for side in box), box
+    grid = button.page.get_by_title("Home Menu", exact=True).bounding_box()
+    control = button.bounding_box()
+    assert grid and control and 0 <= control["x"] - (grid["x"] + grid["width"]) < 16, (grid, control)
 
 
 def check_toggle(page: Page) -> None:
@@ -51,6 +56,10 @@ def check_toggle(page: Page) -> None:
     large_width = panel.evaluate("panel => panel.offsetWidth")
     check_icon_drawn(make_small)
     expect(show).to_have_count(0)
+    expect(panel.get_by_role("button")).to_have_count(0)
+    first_app = panel.get_by_role("menuitem").first.bounding_box()
+    panel_box = panel.bounding_box()
+    assert first_app and panel_box and first_app["y"] - panel_box["y"] < 12, (panel_box, first_app)
 
     make_small.click()
     check_icon_drawn(hide)
@@ -192,8 +201,10 @@ def check_invisible(page: Page) -> None:
     open_record(page, ORIGIN, "invisible")
     expect(page.locator(".o_form_view")).to_be_visible()
     expect(page.locator(".mk_apps_sidebar_panel")).to_have_css("width", "0px")
-    expect(page.locator(".mk_apps_sidebar_toggle")).to_have_count(0)
-    check_icon_drawn(bar_controls(page)[2])
+    make_small, hide, show = bar_controls(page)
+    expect(make_small).to_have_count(0)
+    expect(hide).to_have_count(0)
+    check_icon_drawn(show)
     expect(page.locator(".mk_apps_sidebar_panel")).to_have_css("width", "0px")
     page.get_by_title("Home Menu", exact=True).click()
     expect(page.locator(".o_app").filter(has_text="Contacts")).to_be_visible()
