@@ -2,7 +2,7 @@ import os
 import re
 
 from chatter import open_record
-from playwright.sync_api import Page, Route, ViewportSize, expect, sync_playwright
+from playwright.sync_api import Locator, Page, Route, ViewportSize, expect, sync_playwright
 
 ORIGIN = "http://fixture.invalid:8069"
 
@@ -15,12 +15,26 @@ def check_footer(page: Page, reference_path: str) -> None:
     assert rendered.ok and expected.ok and rendered.body() == expected.body()
 
 
+def bar_controls(page: Page) -> tuple[Locator, Locator, Locator]:
+    return (
+        page.get_by_role("button", name="Make the app bar small", exact=True),
+        page.get_by_role("button", name="Hide the app bar", exact=True),
+        page.get_by_role("button", name="Show the app bar", exact=True),
+    )
+
+
+def check_icon_drawn(button: Locator) -> None:
+    expect(button).to_be_visible()
+    button.page.evaluate("document.fonts.ready.then(() => true)")
+    width = button.locator("i").evaluate("icon => icon.getBoundingClientRect().width")
+    assert 8 < width < 40, width
+
+
 def check_toggle(page: Page) -> None:
     panel = page.locator(".mk_apps_sidebar_panel")
     contacts = panel.get_by_role("menuitem", name="Contacts", exact=True)
     contacts_label = contacts.locator(".mk_apps_sidebar_name")
-    collapse = page.get_by_role("button", name="Collapse AppsBar", exact=True)
-    expand = page.get_by_role("button", name="Expand AppsBar", exact=True)
+    make_small, hide, show = bar_controls(page)
     open_record(page, ORIGIN, "bottom")
     record = page.locator(".o_form_view")
     expect(record).to_be_visible()
@@ -28,9 +42,12 @@ def check_toggle(page: Page) -> None:
     check_footer(page, "/web/binary/company_logo")
     expect(contacts_label).to_be_visible()
     large_width = panel.evaluate("panel => panel.offsetWidth")
-    expect(collapse).to_have_attribute("aria-expanded", "true")
-    collapse.click()
-    expect(expand).to_have_attribute("aria-expanded", "false")
+    check_icon_drawn(make_small)
+    expect(show).to_have_count(0)
+
+    make_small.click()
+    check_icon_drawn(hide)
+    expect(hide).to_be_focused()
     expect(contacts).to_be_visible()
     expect(contacts_label).to_be_hidden()
     assert 0 < panel.evaluate("panel => panel.offsetWidth") < large_width
@@ -38,41 +55,56 @@ def check_toggle(page: Page) -> None:
     expect(record).to_be_visible()
     expect(page).to_have_url(record_url)
 
-    expect(expand).to_have_attribute("aria-disabled", "false")
+    expect(hide).to_have_attribute("aria-disabled", "false")
     page.reload()
-    expect(expand).to_be_visible()
+    expect(hide).to_be_visible()
     expect(contacts_label).to_be_hidden()
     expect(record).to_be_visible()
-    expect(page).to_have_url(record_url)
 
-    expand.focus()
+    hide.focus()
     page.keyboard.press("Space")
-    expect(collapse).to_have_attribute("aria-expanded", "true")
-    expect(collapse).to_be_focused()
-    expect(contacts_label).to_be_visible()
+    expect(panel).to_have_css("width", "0px")
+    check_icon_drawn(show)
+    expect(show).to_be_focused()
+    expect(hide).to_have_count(0)
     expect(record).to_be_visible()
     expect(page).to_have_url(record_url)
-    expect(collapse).to_have_attribute("aria-disabled", "false")
+
+    expect(show).to_have_attribute("aria-disabled", "false")
+    page.reload()
+    expect(show).to_be_visible()
+    expect(panel).to_have_css("width", "0px")
+
+    show.click()
+    expect(make_small).to_be_focused()
+    expect(contacts_label).to_be_visible()
+    expect(show).to_have_count(0)
+    expect(record).to_be_visible()
+    expect(page).to_have_url(record_url)
+    expect(make_small).to_have_attribute("aria-disabled", "false")
 
     page.set_viewport_size({"width": 991, "height": 1000})
-    expect(collapse).to_be_hidden()
+    expect(make_small).to_be_hidden()
     expect(contacts).to_be_visible()
     expect(contacts_label).to_be_hidden()
     assert 0 < panel.evaluate("panel => panel.offsetWidth") < large_width
     page.set_viewport_size({"width": 992, "height": 1000})
-    expect(collapse).to_be_visible()
+    expect(make_small).to_be_visible()
     expect(contacts_label).to_be_visible()
     page.get_by_title("Home Menu", exact=True).click()
     expect(page.locator(".o_app").filter(has_text="Contacts")).to_be_visible()
     page.keyboard.press("Escape")
 
-    collapse.click()
-    expect(expand).to_have_attribute("aria-disabled", "false")
+    make_small.click()
+    expect(hide).to_have_attribute("aria-disabled", "false")
     panel.get_by_role("menuitem", name="Discuss", exact=True).click()
     expect(panel.get_by_role("menuitem", name="Discuss", exact=True).locator("xpath=..")).to_have_class(re.compile(r"\bactive\b"))
-    expect(expand).to_be_visible()
+    hide.click()
+    expect(show).to_have_attribute("aria-disabled", "false")
+    page.set_viewport_size({"width": 768, "height": 1000})
+    expect(show).to_be_visible()
     page.set_viewport_size({"width": 767, "height": 1000})
-    expect(expand).to_be_hidden()
+    expect(show).to_be_hidden()
     expect(panel).to_have_css("width", "0px")
     page.locator(".o_menu_toggle").click()
     expect(page.get_by_text("All Apps", exact=True)).to_be_visible()
@@ -80,15 +112,15 @@ def check_toggle(page: Page) -> None:
 
 def check_rejected_write(page: Page) -> None:
     open_record(page, ORIGIN, "rejected-write")
-    expand = page.get_by_role("button", name="Expand AppsBar", exact=True)
-    collapse = page.get_by_role("button", name="Collapse AppsBar", exact=True)
+    make_small, hide, show = bar_controls(page)
     notice = page.locator(".o_notification")
     error_dialog = page.get_by_role("dialog")
     writes: list[Route] = []
     write_url = "**/web/dataset/call_kw/res.users/write"
     page.route(write_url, lambda intercepted: writes.append(intercepted))
-    expand.click()
-    expect(collapse).to_have_attribute("aria-disabled", "true")
+    hide.click()
+    expect(show).to_have_attribute("aria-disabled", "true")
+    expect(show).to_be_focused()
     page.keyboard.press("Space")
     assert len(writes) == 1, writes
     route = writes[0]
@@ -108,19 +140,20 @@ def check_rejected_write(page: Page) -> None:
             },
         },
     )
-    expect(expand).to_have_attribute("aria-expanded", "false")
-    expect(expand).to_have_attribute("aria-disabled", "false")
-    expect(expand).to_be_focused()
+    expect(hide).to_have_attribute("aria-disabled", "false")
+    expect(hide).to_be_focused()
+    expect(show).to_have_count(0)
     expect(notice).to_have_count(1)
     expect(notice).to_be_visible()
     expect(error_dialog).to_have_count(0)
     assert len(writes) == 1, writes
 
     page.unroute(write_url)
-    expand.click()
-    expect(collapse).to_have_attribute("aria-disabled", "false")
+    hide.click()
+    expect(show).to_have_attribute("aria-disabled", "false")
     page.reload()
-    expect(collapse).to_be_visible()
+    show.click()
+    expect(make_small).to_have_attribute("aria-disabled", "false")
 
 
 def check_other_company_footer(page: Page) -> None:
@@ -139,7 +172,9 @@ def check_invisible(page: Page) -> None:
     open_record(page, ORIGIN, "invisible")
     expect(page.locator(".o_form_view")).to_be_visible()
     expect(page.locator(".mk_apps_sidebar_panel")).to_have_css("width", "0px")
-    expect(page.locator(".mk_apps_sidebar_toggle")).to_be_hidden()
+    expect(page.locator(".mk_apps_sidebar_toggle")).to_have_count(0)
+    check_icon_drawn(bar_controls(page)[2])
+    expect(page.locator(".mk_apps_sidebar_panel")).to_have_css("width", "0px")
     page.get_by_title("Home Menu", exact=True).click()
     expect(page.locator(".o_app").filter(has_text="Contacts")).to_be_visible()
 
@@ -160,7 +195,7 @@ def main() -> None:
         with browser.new_context(viewport=viewport) as context:
             check_invisible(context.new_page())
         browser.close()
-    print("AppsBar desktop, persistence, navigation, responsive, Invisible and footer checks passed")
+    print("AppsBar Large, Small and Hidden cycle, drawn icons, persistence, navigation, responsive and footer checks passed")
 
 
 if __name__ == "__main__":

@@ -96,8 +96,10 @@ The 20.0 images also place MuK's LGPL-3 Community backend theme there:
 itself. A product adopts the theme in its own change: it repins to an image
 pair that carries it and installs `muk_web_theme`. Products should not bring a
 second copy of these modules. `muk_web_enterprise_theme` is never shipped
-because it needs Odoo Enterprise. The packaged MuK AppsBar patch adds a desktop top-bar button
-that switches between the existing Large and Small user preferences. When the footer still contains
+because it needs Odoo Enterprise. The packaged MuK AppsBar patch adds a button at the top of the
+app bar on wide screens that steps through Large, Small and Hidden, saved in each person's existing
+app bar preference. While the bar is hidden, a button beside the home-grid button in the top bar
+brings it back. Both use Odoo 20's own icon font. When the footer still contains
 Odoo's stock placeholder, the sidebar displays the active company's web logo. Custom footer images
 and empty footers keep their configured behavior.
 
@@ -624,8 +626,9 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   Website database on a private internal Docker network, exercises Chromium and
   real page/asset preparation, and proves readiness failures. On Odoo 20 it
   also checks Bottom and Side chatter on a populated synthetic contact after
-  resize and reload. It also checks the AppsBar toggle and saved preference,
-  icon navigation, the responsive boundary, and Invisible. All database keys
+  resize and reload. It also checks the AppsBar Large, Small and Hidden cycle
+  with drawn icons, the saved preference, focus, icon navigation, the responsive
+  boundary, a refused save, and that Invisible stays hidden until clicked. All database keys
   and runtime identities in this fixture are inert, and no ports are published.
   Inputs cross through `docker cp`; fixture files, browser dependencies and
   filestore stay in disposable Docker volumes, avoiding retained host handles
