@@ -1,8 +1,8 @@
 diff --git a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.js b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.js
-index 55e93cf..8f1a976 100644
+index 55e93cf..0f49337 100644
 --- a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.js
 +++ b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.js
-@@ -1,16 +1,33 @@
+@@ -1,16 +1,42 @@
 +import { _t } from '@web/core/l10n/translation';
  import { url } from '@web/core/utils/urls';
  import { useService } from '@web/core/utils/hooks';
@@ -11,15 +11,24 @@ index 55e93cf..8f1a976 100644
 -import { Component } from '@odoo/owl';
 +import { Component, signal, untrack, useEffect } from '@odoo/owl';
 +
-+/** Focus the control that replaced the one a person just used. */
++const SIDEBAR_CONTROLS = '.mk_apps_sidebar_toggle, .mk_apps_sidebar_show';
++
++/**
++ * Focus the control that replaced the one a person just used, unless they
++ * have already moved on or the replacement is hidden at this width.
++ */
 +export function useSidebarFocus(sidebar, control, ref) {
 +    useEffect(() => {
 +        const element = ref();
 +        if (element && sidebar.focus === control) {
-+            element.focus();
 +            untrack(() => {
 +                sidebar.focus = null;
 +            });
++            const active = document.activeElement;
++            const fromControl = !active || active === document.body || active.matches(SIDEBAR_CONTROLS);
++            if (fromControl && element.checkVisibility()) {
++                element.focus();
++            }
 +        }
 +    });
 +}
@@ -37,7 +46,7 @@ index 55e93cf..8f1a976 100644
          if (user.activeCompany.has_appsbar_image) {
              this.sidebarImageUrl = url('/web/image', {
                  model: 'res.company',
-@@ -19,4 +36,7 @@ export class AppsBar extends Component {
+@@ -19,4 +45,7 @@ export class AppsBar extends Component {
              });
          }
      }
@@ -90,15 +99,19 @@ index 4f11e1c..c3b3cf5 100644
 +    }
 +}
 diff --git a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.xml b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.xml
-index 1b4bb99..fc3bac6 100644
+index 1b4bb99..ec3f066 100644
 --- a/muk_web_appsbar/static/src/webclient/appsbar/appsbar.xml
 +++ b/muk_web_appsbar/static/src/webclient/appsbar/appsbar.xml
-@@ -3,13 +3,28 @@
+@@ -3,13 +3,32 @@
  <templates xml:space="preserve">
  
  	<t t-name="muk_web_appsbar.AppsBar">
 -		<div class="mk_apps_sidebar_panel d-print-none">
-+		<div id="mk_apps_sidebar" class="mk_apps_sidebar_panel d-print-none">
++		<div
++			id="mk_apps_sidebar"
++			class="mk_apps_sidebar_panel d-print-none"
++			t-att-inert="this.sidebar.type === 'invisible' ? '' : undefined"
++		>
  			<div class="mk_apps_sidebar">
 +				<div t-if="this.sidebar.type !== 'invisible'" class="mk_apps_sidebar_controls">
 +					<button
@@ -123,7 +136,7 @@ index 1b4bb99..fc3bac6 100644
  		            			t-att-data-menu-id="app.id"
  		            			t-att-data-menu-xmlid="app.xmlid"
  		            			t-att-data-action-id="app.actionID"
-@@ -19,6 +34,7 @@
+@@ -19,6 +38,7 @@
  		            		>
  			                	<img
  			                		class="mk_apps_sidebar_icon"
