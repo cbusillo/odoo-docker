@@ -58,7 +58,8 @@ Evidence: [README.md](README.md); tenant business logic belongs downstream.
 - Complete affected-script selection: dependency/advisory policy uses
   `test-image-dependency-health.sh`, dependency overrides use
   `test-check-requirements-overrides.sh`, password/CLI handling uses
-  `test-odoo-bin-wrapper.sh` plus `smoke-db-init.sh`, readiness uses
+  `test-odoo-bin-wrapper.sh` plus `smoke-db-init.sh`, Odoo patches and addon
+  pins use `smoke-db-upgrade.sh` from the published runtime image, readiness uses
   `smoke-readiness.sh`, runtime Python/pip removal uses `smoke-runtime.sh`
   (plus `smoke-devtools.sh` for devtools), and dependency/addon fetching uses
   `test-downstream-helpers.sh`, and registry cleanup uses
@@ -67,7 +68,8 @@ Evidence: [README.md](README.md); tenant business logic belongs downstream.
 - `qualityGate.test.ci` describes the complete existing CI test sequence across
   the build jobs. For each selected series, replace `{runtime_image}`,
   `{devtools_image}` and `{odoo_series}` with its matching images and series
-  from that run. CI retains both image builds,
+  from that run, and `{published_runtime_image}` with the series' published
+  stable runtime image. CI retains both image builds,
   dependency-health evaluation and the required `image-verification` aggregate.
 
 ## Release Gate

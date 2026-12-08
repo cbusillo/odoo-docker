@@ -26,6 +26,7 @@
       "devtools": "bash scripts/smoke-devtools.sh <image-reference> <odoo-series>",
       "valuation": "bash scripts/smoke-valuation.sh <runtime-image>",
       "smokeDbInit": "bash scripts/smoke-db-init.sh <image-reference>",
+      "smokeDbUpgrade": "bash scripts/smoke-db-upgrade.sh <baseline-image> <candidate-image>",
       "readiness": "bash scripts/smoke-readiness.sh <runtime-image> [browser-image]",
       "downstreamHelpers": "bash scripts/test-downstream-helpers.sh <image-reference>",
       "dependencyHealth": "bash scripts/test-image-dependency-health.sh",
@@ -60,7 +61,7 @@
     ],
     "test": {
       "local": "bash {test_script} {test_args}",
-      "ci": "bash scripts/test-image-dependency-health.sh && bash scripts/test-check-requirements-overrides.sh && bash scripts/test-odoo-bin-wrapper.sh && bash scripts/smoke-runtime.sh {runtime_image} {odoo_series} && bash scripts/smoke-devtools.sh {devtools_image} {odoo_series} && bash scripts/smoke-db-init.sh {runtime_image} && bash scripts/smoke-valuation.sh {runtime_image} && bash scripts/smoke-readiness.sh {devtools_image} {devtools_image} && bash scripts/test-downstream-helpers.sh {runtime_image} && bash scripts/test-ghcr-retention.sh && bash scripts/test-published-promotion.sh"
+      "ci": "bash scripts/test-image-dependency-health.sh && bash scripts/test-check-requirements-overrides.sh && bash scripts/test-odoo-bin-wrapper.sh && bash scripts/smoke-runtime.sh {runtime_image} {odoo_series} && bash scripts/smoke-devtools.sh {devtools_image} {odoo_series} && bash scripts/smoke-db-init.sh {runtime_image} && bash scripts/smoke-db-upgrade.sh {published_runtime_image} {runtime_image} && bash scripts/smoke-valuation.sh {runtime_image} && bash scripts/smoke-readiness.sh {devtools_image} {devtools_image} && bash scripts/test-downstream-helpers.sh {runtime_image} && bash scripts/test-ghcr-retention.sh && bash scripts/test-published-promotion.sh"
     }
   },
   "importantWorkflows": [
