@@ -33,13 +33,20 @@ def bar_controls(page: Page) -> tuple[Locator, Locator, Locator]:
 
 def check_icon_drawn(button: Locator) -> None:
     expect(button).to_be_visible()
-    box = button.locator("svg path").evaluate(
-        "path => { const box = path.getBoundingClientRect(); return [box.width, box.height]; }",
+    width, height, stroke, stroke_width = button.locator("svg path").evaluate(
+        """path => {
+            const box = path.getBoundingClientRect();
+            const style = getComputedStyle(path);
+            return [box.width, box.height, style.stroke, parseFloat(style.strokeWidth)];
+        }""",
     )
-    assert all(8 < side < 40 for side in box), box
+    assert 8 < width < 40 and 8 < height < 40, (width, height)
+    assert re.fullmatch(r"rgb\(\d+, \d+, \d+\)", stroke) and stroke_width > 0, (stroke, stroke_width)
     grid = button.page.get_by_title("Home Menu", exact=True).bounding_box()
     control = button.bounding_box()
-    assert grid and control and 0 <= control["x"] - (grid["x"] + grid["width"]) < 16, (grid, control)
+    assert grid and control, (grid, control)
+    assert 0 <= control["x"] - (grid["x"] + grid["width"]) < 16, (grid, control)
+    assert abs((control["y"] + control["height"] / 2) - (grid["y"] + grid["height"] / 2)) < 4, (grid, control)
 
 
 def check_toggle(page: Page) -> None:
