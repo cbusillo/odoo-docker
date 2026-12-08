@@ -71,7 +71,8 @@ def fake_tool(name: str, arguments: list[str]) -> int:
         raise ValueError(f"Unexpected command: {name} {arguments}")
     if any(argument.startswith("ubuntu:") for argument in arguments):
         with Path(os.environ["FAKE_DOCKER_TRACE"]).open("a") as stream:
-            stream.write(json.dumps({"packages": "resolved"}) + "\n")
+            mirror = next((argument.removeprefix("UBUNTU_MIRROR=") for argument in arguments if argument.startswith("UBUNTU_MIRROR=")), None)
+            stream.write(json.dumps({"packages": "resolved", "mirror": mirror}) + "\n")
         print("postgresql-client-19=19.0\npostgresql-client-common=1.0\nlibpq5=19.0")
         return 0
     image = next(argument for argument in arguments if argument.startswith("aquasec/trivy:"))
@@ -269,7 +270,9 @@ class VerificationHealthTest(unittest.TestCase):
             self.output.write_text("")
             result = self.run_script(self.step("resolve_inputs", "inputs"))
             self.assertEqual(result.returncode, 0, result.stderr)
-            return dict(line.split("=", 1) for line in self.output.read_text().splitlines())["ubuntu_mirror"]
+            mirror = dict(line.split("=", 1) for line in self.output.read_text().splitlines())["ubuntu_mirror"]
+            self.assertEqual([event["mirror"] for event in self.events() if "packages" in event][-1], mirror)
+            return mirror
 
         preferred = chosen()
         self.environment["FAKE_DOWN_MIRROR"] = preferred
