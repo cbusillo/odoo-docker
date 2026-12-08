@@ -613,11 +613,13 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   When Helpdesk is packaged, the smoke also installs it and runs its upstream
   Python tests, including the customer portal tests.
 - `scripts/smoke-db-upgrade.sh <baseline-image> <candidate-image>` installs
-  Website and every image-owned addon with the baseline image, then upgrades
-  the installed image-owned addons, without `base`, with the candidate. CI uses
-  the published stable runtime image of the series as the baseline, so a pin
-  that breaks an existing database's release update fails before products
-  pin it.
+  Website, every image-owned addon and a base-only fixture addon with the
+  baseline image, then upgrades the installed image-owned addons and the
+  fixture, without `base`, with the candidate. The fixture adds a view in that
+  upgrade, and the smoke checks that `visibility` is NOT NULL again afterwards.
+  CI uses the published stable runtime image of the series as the baseline, so
+  a pin that breaks an existing database's release update fails before
+  products pin it.
 - `scripts/smoke-readiness.sh <runtime-image> [browser-image]` creates a fresh
   Website database on a private internal Docker network, exercises Chromium and
   real page/asset preparation, and proves readiness failures. On Odoo 20 it

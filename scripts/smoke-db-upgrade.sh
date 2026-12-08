@@ -4,6 +4,7 @@ set -euo pipefail
 usage="Usage: scripts/smoke-db-upgrade.sh <baseline-image> <candidate-image>"
 baseline_image="${1:?${usage}}"
 candidate_image="${2:?${usage}}"
+fixture_dir="$(cd "$(dirname "$0")/fixtures/upgrade_view" && pwd)"
 
 suffix="${RANDOM:-0}-$$"
 network_name="odoo-db-upgrade-${suffix}"
@@ -19,10 +20,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Run a script in an image with the fixture addon unpacked beside its addons.
 run_odoo() {
 	local image="$1"
-	shift
-	docker run --rm \
+	local script="$2"
+	COPYFILE_DISABLE=1 tar -C "${fixture_dir}" -cf - . | docker run --rm -i \
 		--network "${network_name}" \
 		-e ODOO_DB_HOST="${postgres_container}" \
 		-e ODOO_DB_PORT=5432 \
@@ -32,10 +34,14 @@ run_odoo() {
 		-e PGUSER="${db_user}" \
 		-e PGPASSWORD="${db_password}" \
 		--entrypoint /bin/bash \
-		"${image}" -ec "$@"
+		"${image}" -ec "
+mkdir -p /tmp/fixture-addons
+tar -x -C /tmp/fixture-addons
+addons_path=\"\${ODOO_ADDONS_PATH},/tmp/fixture-addons\"
+${script}"
 }
 
-docker pull --quiet "${baseline_image}" >/dev/null
+docker image inspect "${baseline_image}" >/dev/null 2>&1 || docker pull --quiet "${baseline_image}" >/dev/null
 docker image inspect --format 'Upgrade smoke baseline: {{.Id}} {{json .RepoDigests}}' "${baseline_image}"
 docker network create --internal "${network_name}" >/dev/null
 docker run -d \
@@ -47,22 +53,35 @@ docker run -d \
 	"${postgres_image}" >/dev/null
 
 # Build the existing database the way a product has it: Website plus every
-# image-owned addon, installed by the image products run today.
+# image-owned addon, installed by the image products run today. The fixture
+# addon depends only on base, so it loads before Website, and gains its view
+# in the upgrade below.
 run_odoo "${baseline_image}" "
-until pg_isready -q -d postgres; do sleep 1; done
-modules=website,\$(ls /opt/launchplane/addons | paste -sd, -)
-odoo-bin -d '${db_name}' --init \"\${modules}\" --without-demo \
+for _ in {1..60}; do pg_isready -q -d postgres && break; sleep 1; done
+pg_isready -d postgres
+printf '<odoo/>\n' > /tmp/fixture-addons/upgrade_view_fixture/views/ir_model.xml
+modules=website,upgrade_view_fixture,\$(ls /opt/launchplane/addons | paste -sd, -)
+odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --init \"\${modules}\" --without-demo \
   --http-interface=127.0.0.1 --stop-after-init --log-level=warn
 "
 
-# Upgrade only the installed image-owned addons, without base, as a product's
-# release update does when a new image changes them.
+# Upgrade the fixture and the installed image-owned addons, without base, as a
+# product's release update does when a new image changes them.
 run_odoo "${candidate_image}" "
+q() { psql -d '${db_name}' -Atc \"\$1\"; }
+installed=\$(q \"select count(*) from ir_module_module where state = 'installed' and name in ('website', 'upgrade_view_fixture')\")
+if [[ \"\${installed}\" != 2 ]]; then
+  echo 'Expected Website and the fixture addon to be installed' >&2
+  exit 1
+fi
 shipped=\$(ls /opt/launchplane/addons | paste -sd, -)
-modules=\$(psql -d '${db_name}' -Atc \"select string_agg(name, ',' order by name) from ir_module_module where state = 'installed' and name = any(string_to_array('\${shipped}', ','))\")
+modules=\$(q \"select string_agg(name, ',' order by name) from ir_module_module where state = 'installed' and name = any(string_to_array('upgrade_view_fixture,\${shipped}', ','))\")
 echo \"Upgrading \${modules}\"
-odoo-bin -d '${db_name}' --update \"\${modules}\" \
+odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --update \"\${modules}\" \
   --http-interface=127.0.0.1 --stop-after-init --log-level=warn
+test \"\$(q \"select count(*) from ir_model_data where module = 'upgrade_view_fixture' and name = 'view_ir_model_form'\")\" = 1
+test \"\$(q \"select attnotnull from pg_attribute where attrelid = 'ir_ui_view'::regclass and attname = 'visibility'\")\" = t
+test \"\$(q 'select count(*) from ir_ui_view where visibility is null')\" = 0
 "
 
 echo "existing-database upgrade smoke passed: ${baseline_image} -> ${candidate_image}"

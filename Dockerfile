@@ -28,7 +28,8 @@ RUN set -eux; \
     git -C odoo checkout --detach FETCH_HEAD; \
     rm -rf odoo/.git
 COPY patches /patches
-RUN if grep -Eq '^version_info = \(20,' odoo/odoo/release.py; then \
+RUN set -eux; \
+    if grep -Eq '^version_info = \(20,' odoo/odoo/release.py; then \
       git -C odoo apply /patches/20.0-valuation-checkpoints.patch; \
       git -C odoo apply /patches/20.0-pdf-media-box.patch; \
       git -C odoo apply /patches/20.0-website-social-url.patch; \
