@@ -620,6 +620,9 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   baseline image, then upgrades the installed image-owned addons and the
   fixture, without `base`, with the candidate. The fixture adds a view in that
   upgrade, and the smoke checks that `visibility` is NOT NULL again afterwards.
+  As Odoo's runbot does for upgrade builds, it fails when either update logs an
+  ERROR or CRITICAL line or a traceback not at WARNING, or leaves a module in
+  `to install`, `to upgrade` or `to remove`.
   CI uses the published stable runtime image of the series as the baseline, so
   a pin that breaks an existing database's release update fails before
   products pin it.
