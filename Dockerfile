@@ -34,7 +34,6 @@ RUN set -eux; \
       git -C odoo apply /patches/20.0-pdf-media-box.patch; \
       git -C odoo apply /patches/20.0-website-social-url.patch; \
       git -C odoo apply /patches/20.0-link-label-decoration.patch; \
-      git -C odoo apply /patches/20.0-websocket-queue-close.patch; \
       git -C odoo apply /patches/20.0-upgrade-view-not-null.patch; \
     fi
 

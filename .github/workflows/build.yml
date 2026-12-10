@@ -493,8 +493,12 @@ jobs:
       - name: Validate odoo-bin wrapper behavior
         run: scripts/test-odoo-bin-wrapper.sh
 
+      # When the base commit no longer builds, for example because an upstream
+      # Odoo change broke one of its patches, the absolute gate applies instead.
       - name: Build baseline image
+        id: baseline_build
         if: github.event_name == 'pull_request' && steps.resolver_parity.outputs.comparison == 'true'
+        continue-on-error: true
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           builder: ${{ steps.setup_buildx_verify.outputs.name }}
@@ -605,7 +609,7 @@ jobs:
         env:
           BASELINE_COMMIT: ${{ github.event.pull_request.base.sha || '' }}
           BASELINE_ROOT: ${{ runner.temp }}/odoo-docker-baseline-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
-          COMPARISON_PARITY: ${{ steps.resolver_parity.outputs.comparison || 'false' }}
+          COMPARISON_PARITY: ${{ steps.baseline_build.outcome == 'success' }}
           RESOLVER_PARITY: ${{ steps.resolver_parity.outputs.value || 'false' }}
           SCANNER_PARITY: ${{ steps.resolver_parity.outputs.scanner_parity || 'false' }}
           SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -676,7 +680,7 @@ jobs:
             "${RUNNER_TEMP}/dependency-health-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ env.VARIANT_KEY }}/candidate"
 
       - name: Scan baseline verification image
-        if: github.event_name == 'pull_request' && steps.resolver_parity.outputs.comparison == 'true'
+        if: steps.baseline_build.outcome == 'success'
         env:
           BASELINE_COMMIT: ${{ github.event.pull_request.base.sha }}
           BASELINE_ROOT: ${{ runner.temp }}/odoo-docker-baseline-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
@@ -696,7 +700,7 @@ jobs:
             "${RUNNER_TEMP}/dependency-health-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ env.VARIANT_KEY }}/baseline"
 
       - name: Evaluate causal dependency regression
-        if: github.event_name == 'pull_request' && steps.resolver_parity.outputs.comparison == 'true'
+        if: steps.baseline_build.outcome == 'success'
         env:
           BASELINE_ROOT: ${{ runner.temp }}/odoo-docker-baseline-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
         run: |
@@ -707,7 +711,7 @@ jobs:
 
       - name: Preserve absolute gate without trusted comparison parity
         id: trusted_absolute
-        if: github.event_name != 'pull_request' || steps.resolver_parity.outputs.comparison != 'true'
+        if: steps.baseline_build.outcome != 'success'
         env:
           BASELINE_ROOT: ${{ runner.temp }}/odoo-docker-baseline-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
           SCANNER_AVAILABLE: ${{ steps.resolver_parity.outputs.scanner_available || 'false' }}
