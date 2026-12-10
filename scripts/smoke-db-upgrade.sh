@@ -70,6 +70,19 @@ odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --init \"\${modules}\
 # changes them.
 run_odoo "${candidate_image}" "
 q() { psql -d '${db_name}' -Atc \"\$1\"; }
+# Fail an update as Odoo's runbot fails an upgrade build: on an ERROR or
+# CRITICAL line, or a traceback not logged at WARNING. Odoo logs half-loaded
+# modules as errors and still exits 0.
+update() {
+  odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --update \"\$1\" \
+    --http-interface=127.0.0.1 --stop-after-init --log-level=warn 2>&1 | tee /tmp/update.log
+  awk '
+    /^[0-9-]+ [0-9:,]+ [0-9]+ [A-Z]+ / { level = \$4 }
+    /^[0-9-]+ [0-9:,]+ [0-9]+ (ERROR|CRITICAL) / { bad = 1 }
+    /^Traceback \(most recent call last\):/ && level != \"WARNING\" { bad = 1 }
+    END { exit bad }
+  ' /tmp/update.log || { echo \"Odoo logged an error while updating \$1\" >&2; exit 1; }
+}
 not_null() { q \"select attnotnull from pg_attribute where attrelid = 'ir_ui_view'::regclass and attname = 'visibility'\"; }
 installed=\$(q \"select count(*) from ir_module_module where state = 'installed' and name in ('website', 'upgrade_view_fixture')\")
 fixture_views=\$(q \"select count(*) from ir_model_data where module = 'upgrade_view_fixture' and model = 'ir.ui.view'\")
@@ -77,13 +90,16 @@ if [[ \"\${installed}\" != 2 || \"\${fixture_views}\" != 0 || \"\$(not_null)\" !
   echo 'Expected Website and the fixture installed, no fixture view, and NOT NULL visibility' >&2
   exit 1
 fi
-odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --update upgrade_view_fixture \
-  --http-interface=127.0.0.1 --stop-after-init --log-level=warn
+update upgrade_view_fixture
 shipped=\$(ls /opt/launchplane/addons | paste -sd, -)
 modules=\$(q \"select string_agg(name, ',' order by name) from ir_module_module where state = 'installed' and name = any(string_to_array('upgrade_view_fixture,\${shipped}', ','))\")
 echo \"Upgrading \${modules}\"
-odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --update \"\${modules}\" \
-  --http-interface=127.0.0.1 --stop-after-init --log-level=warn
+update \"\${modules}\"
+pending=\$(q \"select string_agg(name || ' ' || state, ', ' order by name) from ir_module_module where state in ('to install', 'to upgrade', 'to remove')\")
+if [[ -n \"\${pending}\" ]]; then
+  echo \"Modules left half-changed: \${pending}\" >&2
+  exit 1
+fi
 test \"\$(q \"select count(*) from ir_model_data where module = 'upgrade_view_fixture' and name = 'view_ir_model_form'\")\" = 1
 test \"\$(not_null)\" = t
 test \"\$(q 'select count(*) from ir_ui_view where visibility is null')\" = 0
