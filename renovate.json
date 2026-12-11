@@ -22,7 +22,7 @@
       "customType": "regex",
       "managerFilePatterns": ["/^Dockerfile$/"],
       "matchStrings": [
-        "(?m)^ARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_SERVER_TOOLS)_REPOSITORY=(?<packageName>https://github\\.com/(?<depName>[\\w-]+/[\\w-]+)\\.git)\\r?\\nARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_SERVER_TOOLS)_REV=(?<currentDigest>[a-f0-9]{40})\\r?$"
+        "(?m)^ARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS)_REPOSITORY=(?<packageName>https://github\\.com/(?<depName>[\\w-]+/[\\w-]+)\\.git)\\r?\\nARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS)_REV=(?<currentDigest>[a-f0-9]{40})\\r?$"
       ],
       "datasourceTemplate": "git-refs",
       "currentValueTemplate": "20.0",
