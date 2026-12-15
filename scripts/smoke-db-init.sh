@@ -13,7 +13,7 @@ db_name="odoo_smoke_${suffix//[^[:alnum:]]/_}"
 audit_db_name="odoo_audit_${suffix//[^[:alnum:]]/_}"
 health_db_name="odoo_health_${suffix//[^[:alnum:]]/_}"
 db_user="odoo"
-    community_modules="muk_web_theme document_page helpdesk_mgmt web_dark_mode"
+    community_modules="muk_web_theme document_page helpdesk_mgmt web_dark_mode base_name_search_improved"
 db_password=$'synthetic smoke password $ # \\ \' " %'
 
 cleanup() {
@@ -89,6 +89,9 @@ done
 if [[ -f /opt/launchplane/addons/helpdesk_mgmt/__manifest__.py ]]; then
   test_tags+=,/helpdesk_mgmt
 fi
+if [[ -f /opt/launchplane/addons/base_name_search_improved/__manifest__.py ]]; then
+  test_tags+=,/base_name_search_improved
+fi
 if [[ -f /opt/launchplane/addons/product_sequence/__manifest__.py ]]; then
   init_modules+=,product
 fi
@@ -103,7 +106,8 @@ odoo-bin \
   --stop-after-init \
   --log-level=warn \
   --log-handler=odoo.tests:INFO \
-  --log-handler=odoo.addons.helpdesk_mgmt.tests:INFO 2>&1 | tee /tmp/odoo-image-tests.log
+  --log-handler=odoo.addons.helpdesk_mgmt.tests:INFO \
+  --log-handler=odoo.addons.base_name_search_improved.tests:INFO 2>&1 | tee /tmp/odoo-image-tests.log
 if ! grep -Eq \"odoo[.]tests[.]result: 0 failed, 0 error[(]s[)] of [1-9][0-9]* tests when loading database '${db_name}'[[:space:]]*$\" /tmp/odoo-image-tests.log; then
   echo 'Expected a successful, nonempty upstream Odoo image test run' >&2
   exit 1
@@ -111,6 +115,11 @@ fi
 if [[ -f /opt/launchplane/addons/helpdesk_mgmt/__manifest__.py ]] && \
   ! grep -Eq 'odoo[.]addons[.]helpdesk_mgmt[.]tests[.]test_helpdesk_portal: Starting ' /tmp/odoo-image-tests.log; then
   echo 'Expected the upstream Helpdesk portal tests to run' >&2
+  exit 1
+fi
+if [[ -f /opt/launchplane/addons/base_name_search_improved/__manifest__.py ]] && \
+  ! grep -Eq 'odoo[.]addons[.]base_name_search_improved[.]tests[.]test_name_search: Starting ' /tmp/odoo-image-tests.log; then
+  echo 'Expected the upstream Improved Name Search tests to run' >&2
   exit 1
 fi
 if [[ -f /opt/launchplane/addons/auditlog/__manifest__.py ]]; then

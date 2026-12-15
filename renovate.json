@@ -22,7 +22,7 @@
       "customType": "regex",
       "managerFilePatterns": ["/^Dockerfile$/"],
       "matchStrings": [
-        "(?m)^ARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS)_REPOSITORY=(?<packageName>https://github\\.com/(?<depName>[\\w-]+/[\\w-]+)\\.git)\\r?\\nARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS)_REV=(?<currentDigest>[a-f0-9]{40})\\r?$"
+        "(?m)^ARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS|OCA_SERVER_TOOLS_NAME_SEARCH)_REPOSITORY=(?<packageName>https://github\\.com/(?<depName>[\\w-]+/[\\w-]+)\\.git)\\r?\\nARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS|OCA_SERVER_TOOLS_NAME_SEARCH)_REV=(?<currentDigest>[a-f0-9]{40})\\r?$"
       ],
       "datasourceTemplate": "git-refs",
       "currentValueTemplate": "20.0",
@@ -76,7 +76,7 @@
       "groupName": "Odoo addon pins"
     },
     {
-      "description": "product_sequence (OCA/product-attribute#2445) and auditlog (OCA/server-tools#3771) are pinned to unmerged OCA 20.0 ports that the 20.0 branch heads do not have. Drop each repository here when its port merges.",
+      "description": "product_sequence (OCA/product-attribute#2445) and auditlog (OCA/server-tools#3771) and base_name_search_improved (OCA/server-tools#3854) are pinned to unmerged OCA 20.0 ports that the 20.0 branch heads do not have. Drop each repository here when all of its ports merge.",
       "matchDatasources": ["git-refs"],
       "matchDepNames": ["OCA/product-attribute", "OCA/server-tools"],
       "enabled": false

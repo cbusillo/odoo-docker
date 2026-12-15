@@ -133,6 +133,13 @@ full audit snapshots using the [OCA correction](https://github.com/OCA/server-to
 It also restores Audit Log wrappers when an automation rule change rolls back
 and Odoo rebuilds the worker's model methods.
 
+The 20.0 images also carry OCA Improved Name Search
+(`base_name_search_improved`, AGPL-3) from the
+[20.0 migration PR](https://github.com/OCA/server-tools/pull/3854), pinned by
+`OCA_SERVER_TOOLS_NAME_SEARCH_REV`. It matches every typed word, in any order,
+across a model's name and the fields a product adds. Installing it changes no
+search until a product enables a model and lists that model's fields in its own data.
+
 The 20.0 images carry OCA Helpdesk (`helpdesk_mgmt`, AGPL-3) from
 [OCA/helpdesk](https://github.com/OCA/helpdesk/tree/20.0/helpdesk_mgmt), pinned
 by `OCA_HELPDESK_REV`. The module includes the customer ticket portal, and each

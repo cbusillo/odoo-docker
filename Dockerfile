@@ -54,6 +54,8 @@ ARG OCA_HELPDESK_REPOSITORY=https://github.com/OCA/helpdesk.git
 ARG OCA_HELPDESK_REV=b938ea43fef100d165a183d8821e93cdd021fc02
 ARG OCA_SERVER_TOOLS_REPOSITORY=https://github.com/OCA/server-tools.git
 ARG OCA_SERVER_TOOLS_REV=5c998f430dfdb9824e3d032b0cfe58cc914bcf81
+ARG OCA_SERVER_TOOLS_NAME_SEARCH_REPOSITORY=https://github.com/OCA/server-tools.git
+ARG OCA_SERVER_TOOLS_NAME_SEARCH_REV=df4453b322ee6116599fbeb666a7f043144911bd
 WORKDIR /source
 COPY patches/20.0-muk-appsbar-*.patch patches/20.0-auditlog-snapshot.patch patches/20.0-product-sequence-install.patch /patches/
 RUN set -eux; \
@@ -80,6 +82,7 @@ RUN set -eux; \
       copy_pinned_modules "${OCA_HELPDESK_REPOSITORY}" "${OCA_HELPDESK_REV}" AGPL-3 helpdesk_mgmt; \
       copy_pinned_modules "${OCA_SERVER_TOOLS_REPOSITORY}" "${OCA_SERVER_TOOLS_REV}" AGPL-3 auditlog; \
       git -C addons apply /patches/20.0-auditlog-snapshot.patch; \
+      copy_pinned_modules "${OCA_SERVER_TOOLS_NAME_SEARCH_REPOSITORY}" "${OCA_SERVER_TOOLS_NAME_SEARCH_REV}" AGPL-3 base_name_search_improved; \
     fi
 
 FROM --platform=$BUILDPLATFORM alpine/curl:8.22.0@sha256:f05779b04a6f3c6f228c67118786f5c80d4c4922dd79b0b24c92dc10a74f594f AS wkhtmltox
