@@ -788,14 +788,6 @@ validation, including rejection of malformed boxes. Community 19 is unchanged.
 The upstream `test_base:TestPdf` and `test_base:TestSignature` tests cover PDF
 handling and signature placement, including the missing-box fixture.
 
-## Website social URLs
-
-The Community 20 image uses the selected website’s native canonical URL as
-the default Open Graph URL. Sharing a configured homepage uses the same
-public URL as its canonical link, including Odoo’s language handling.
-Metadata built without a website keeps Odoo’s request-based URL.
-The database-init smoke exercises the rendered homepage. [Native patch](patches/20.0-website-social-url.patch)
-
 ## Website link labels
 
 The Community 20 image keeps inline SVG icons and visually hidden text when the
