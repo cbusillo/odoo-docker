@@ -3,6 +3,10 @@ import runpy
 from types import SimpleNamespace
 
 helpers = runpy.run_path("/usr/local/bin/launchplane-readiness")
+references = helpers["References"]()
+references.feed('<link href="/ignored.css" rel><link rel="alternate stylesheet" href="/kept.css">')
+assert references.references == [("/kept.css", "css")], references.references
+
 contract = {"host": "fixture.invalid:8069", "database": "private_fixture",
             "asset_origins": ["https://cdn.example.invalid"]}
 

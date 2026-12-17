@@ -39,8 +39,8 @@ class References(HTMLParser):
         values = dict(attrs)
         if tag == "script" and values.get("src"):
             self.references.append((values["src"], "js"))
-        if tag == "link" and values.get("href") and "stylesheet" in values.get("rel", "").split():
-            self.references.append((values["href"], "css"))
+        if tag == "link" and (href := values.get("href")) and "stylesheet" in (values.get("rel") or "").split():
+            self.references.append((href, "css"))
         if tag in {"img", "video", "audio", "source", "iframe"} and values.get("src"):
             self.references.append((values["src"], "media"))
         if values.get("poster"):
