@@ -29,13 +29,13 @@ msgstr "क्या आप इस ट्रांसफ़र को रद्�
 #. module: stock
 #: model_terms:ir.ui.view,arch_db:stock.view_backorder_confirmation
 msgid "Backorder creation"
-msgstr "बाकी मात्रा का ऑर्डर बनाना"
+msgstr "बाकी मात्रा के लिए अलग ट्रांसफ़र बनाना"
 
 #. module: stock
 #: model:ir.model.fields,field_description:stock.field_stock_picking_type__create_backorder
 #: model_terms:ir.ui.view,arch_db:stock.view_backorder_confirmation
 msgid "Create Backorder"
-msgstr "बाकी मात्रा का ऑर्डर बनाएँ"
+msgstr "बाकी मात्रा के लिए अलग ट्रांसफ़र बनाएँ"
 
 #. module: stock
 #. odoo-javascript
@@ -46,17 +46,23 @@ msgstr "HTML रिपोर्ट अपने आप प्रिंट नह
 #. module: stock
 #: model:ir.actions.act_window,name:stock.stock_picking_type_action
 msgid "Inventory Overview"
-msgstr "इन्वेंट्री का सारांश"
+msgstr "इन्वेंटरी का सारांश"
 
 #. module: stock
 #: model_terms:ir.ui.view,arch_db:stock.view_picking_form
 msgid "Mark as To Do"
-msgstr "पिकिंग के लिए तैयार करें"
+msgstr "काम के लिए तैयार चिह्नित करें"
+
+#. module: stock
+#. odoo-javascript
+#: code:addons/stock/static/src/views/picking_form/stock_move_one2many.xml:0
+msgid "Move a Pack"
+msgstr "पैकेज ट्रांसफ़र करें"
 
 #. module: stock
 #: model_terms:ir.ui.view,arch_db:stock.view_picking_form
 msgid "Receive From"
-msgstr "इनसे प्राप्त करें"
+msgstr "प्राप्ति का स्रोत"
 
 #. module: stock
 #. odoo-javascript
@@ -71,7 +77,7 @@ msgstr "रिपोर्ट प्रिंट करने में त्�
 #: code:addons/stock/static/src/views/list/stock_add_package_list_view.js:0
 #: code:addons/stock/static/src/views/picking_form/stock_move_one2many.js:0
 msgid "Select Packages to Move"
-msgstr "स्थानांतरित करने के लिए पैकेज चुनें"
+msgstr "ट्रांसफ़र के लिए पैकेज चुनें"
 
 #. module: stock
 #: model_terms:ir.ui.view,arch_db:stock.view_picking_form

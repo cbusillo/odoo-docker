@@ -29,7 +29,7 @@ msgstr "کیا آپ یہ منتقلی منسوخ کرنا چاہتے ہیں؟"
 #. module: stock
 #: model_terms:ir.ui.view,arch_db:stock.view_backorder_confirmation
 msgid "Backorder creation"
-msgstr "باقی مقدار کا آرڈر بنانا"
+msgstr "باقی مقدار کے لیے الگ منتقلی بنانا"
 
 #. module: stock
 #: model:ir.model.fields,field_description:stock.field_stock_location__barcode
@@ -51,7 +51,7 @@ msgstr "منسوخ کریں"
 #: model:ir.model.fields,field_description:stock.field_stock_picking_type__create_backorder
 #: model_terms:ir.ui.view,arch_db:stock.view_backorder_confirmation
 msgid "Create Backorder"
-msgstr "باقی مقدار کا آرڈر بنائیں"
+msgstr "باقی مقدار کے لیے الگ منتقلی بنائیں"
 
 #. module: stock
 #: model:ir.model.fields,field_description:stock.field_stock_move__product_uom_qty
@@ -113,7 +113,13 @@ msgstr "انوینٹری کا خلاصہ"
 #. module: stock
 #: model_terms:ir.ui.view,arch_db:stock.view_picking_form
 msgid "Mark as To Do"
-msgstr "پرزے اٹھانے کے لیے تیار کریں"
+msgstr "کارروائی کے لیے تیار نشان لگائیں"
+
+#. module: stock
+#. odoo-javascript
+#: code:addons/stock/static/src/views/picking_form/stock_move_one2many.xml:0
+msgid "Move a Pack"
+msgstr "پیکیج منتقل کریں"
 
 #. module: stock
 #. odoo-python
@@ -175,7 +181,7 @@ msgstr "کارروائیاں"
 #: model_terms:ir.ui.view,arch_db:stock.view_move_search
 #: model_terms:ir.ui.view,arch_db:stock.warehouse_orderpoint_search
 msgid "Product"
-msgstr "پرزہ"
+msgstr "پروڈکٹ"
 
 #. module: stock
 #. odoo-javascript
@@ -221,7 +227,7 @@ msgstr "وصولیاں"
 #. module: stock
 #: model_terms:ir.ui.view,arch_db:stock.view_picking_form
 msgid "Receive From"
-msgstr "ان سے وصول کریں"
+msgstr "وصولی کا ماخذ"
 
 #. module: stock
 #. odoo-javascript
@@ -261,7 +267,7 @@ msgstr "اصل دستاویز"
 #: model_terms:ir.ui.view,arch_db:stock.view_move_search
 #: model_terms:ir.ui.view,arch_db:stock.view_scrap_move_list
 msgid "Source Location"
-msgstr "اصل مقام"
+msgstr "روانگی کا مقام"
 
 #. module: stock
 #. odoo-javascript

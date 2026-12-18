@@ -56,7 +56,7 @@ msgstr "پڑھا ہوا نشان لگائیں"
 #. odoo-javascript
 #: code:addons/mail/static/src/core/common/composer.js:0
 msgid "Message #%(channelName)s…"
-msgstr "#%(channelName)s میں پیغام لکھیں…"
+msgstr "⁨#%(channelName)s⁩ میں پیغام لکھیں…"
 
 #. module: mail
 #. odoo-javascript

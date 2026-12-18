@@ -14,7 +14,7 @@ msgstr ""
 #. module: purchase
 #: model_terms:ir.ui.view,arch_db:purchase.purchase_order_form
 msgid "Acknowledge"
-msgstr "آرڈر ملنے کی تصدیق کریں"
+msgstr "سپلائر کی منظوری درج کریں"
 
 #. module: purchase
 #: model_terms:ir.ui.view,arch_db:purchase.purchase_order_form
@@ -45,7 +45,7 @@ msgstr "کیا آپ منتخب RFQs یا آرڈرز منسوخ کرنا چاہت
 #. module: purchase
 #: model_terms:ir.ui.view,arch_db:purchase.purchase_order_form
 msgid "Confirm Order"
-msgstr "آرڈر کی تصدیق کریں"
+msgstr "آرڈر کنفرم کریں"
 
 #. module: purchase
 #. odoo-python

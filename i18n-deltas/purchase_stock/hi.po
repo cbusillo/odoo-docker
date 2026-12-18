@@ -14,7 +14,7 @@ msgstr ""
 #. module: purchase_stock
 #: model_terms:ir.ui.view,arch_db:purchase_stock.product_view_kanban_catalog_purchase_only
 msgid "<small class=\"text-muted\">Demand: </small>"
-msgstr "<small class=\"text-muted\">माँगी गई मात्रा: </small>"
+msgstr "<small class=\"text-muted\">डिमांड: </small>"
 
 #. module: purchase_stock
 #. odoo-python
@@ -30,7 +30,7 @@ msgstr "पहुँचने में लगने वाले दिन"
 #. module: purchase_stock
 #: model:ir.model.fields,field_description:purchase_stock.field_purchase_order__picking_type_id
 msgid "Deliver To"
-msgstr "यहाँ पहुँचाएँ"
+msgstr "प्राप्ति का गंतव्य"
 
 #. module: purchase_stock
 #: model_terms:ir.ui.view,arch_db:purchase_stock.purchase_order_view_form_inherit

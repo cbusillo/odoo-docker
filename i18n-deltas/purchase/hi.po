@@ -14,7 +14,7 @@ msgstr ""
 #. module: purchase
 #: model_terms:ir.ui.view,arch_db:purchase.purchase_order_form
 msgid "Acknowledge"
-msgstr "ऑर्डर मिलने की पुष्टि करें"
+msgstr "सप्लायर की पुष्टि दर्ज करें"
 
 #. module: purchase
 #: model_terms:ir.ui.view,arch_db:purchase.purchase_order_form

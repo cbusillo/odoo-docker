@@ -30,7 +30,7 @@ msgstr "پہنچنے میں لگنے والے دن"
 #. module: purchase_stock
 #: model:ir.model.fields,field_description:purchase_stock.field_purchase_order__picking_type_id
 msgid "Deliver To"
-msgstr "یہاں پہنچائیں"
+msgstr "وصولی کی منزل"
 
 #. module: purchase_stock
 #: model_terms:ir.ui.view,arch_db:purchase_stock.purchase_order_view_form_inherit

@@ -1,8 +1,7 @@
-from lxml import etree
 from odoo import Command
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import file_open
-from odoo.tools.translate import PoFileReader
+from odoo.tools.translate import JAVASCRIPT_TRANSLATION_COMMENT, PoFileReader, xml_translate
 
 
 @tagged("post_install", "-at_install")
@@ -13,20 +12,25 @@ class TestImageTranslationDeltas(TransactionCase):
         urdu = languages.create({"name": "Urdu / اردو", "code": "ur", "iso_code": "ur", "direction": "rtl"})
         self.env["base.language.install"].create({"lang_ids": [Command.set((hindi | urdu).ids)]}).lang_install()
 
-        view_source = "Additional Info"
-        code_source = "Select Packages to Move"
         for language in hindi | urdu:
             with self.subTest(language=language.code):
-                with file_open(f"stock/i18n_extra/{language.iso_code}.po", "rb") as catalog:
-                    entries = {entry["src"]: entry["value"] for entry in PoFileReader(catalog)}
-                self.assertNotEqual(entries[view_source], view_source)
-                self.assertNotEqual(entries[code_source], code_source)
+                self._check_stock_catalog(language)
 
-                view = self.env.ref("stock.view_picking_form").with_context(lang=language.code)
-                arch = etree.fromstring(view.arch_db.encode())
-                self.assertIn(entries[view_source], arch.xpath("//page/@string"))
+    def _check_stock_catalog(self, language: "odoo.model.res.lang") -> None:
+        view_name = "view_picking_form"
+        with file_open(f"stock/i18n_extra/{language.iso_code}.po", "rb") as catalog:
+            entries = list(PoFileReader(catalog))
 
-                modules, locale = self.env["ir.http"]._get_translations_for_webclient(["stock"], language.code)
-                messages = {message["id"]: message["string"] for message in modules["stock"]["messages"]}
-                self.assertEqual(messages[code_source], entries[code_source])
-                self.assertEqual(locale["direction"], "rtl" if language == urdu else "ltr")
+        view = self.env.ref(f"stock.{view_name}").with_context(lang=language.code)
+        view_terms = {row["value"] for row in entries if row.get("imd_name") == view_name and row["type"] == "model_terms"}
+        actual_terms: set[str] = set()
+        xml_translate(actual_terms.add, view.arch_db)
+        self.assertTrue(view_terms)
+        self.assertLessEqual(view_terms, actual_terms)
+
+        modules, locale = self.env["ir.http"]._get_translations_for_webclient(["stock"], language.code)
+        messages = {message["id"]: message["string"] for message in modules["stock"]["messages"]}
+        code_terms = {row["src"]: row["value"] for row in entries if JAVASCRIPT_TRANSLATION_COMMENT in row["comments"]}
+        self.assertTrue(code_terms)
+        self.assertEqual({source: messages.get(source) for source in code_terms}, code_terms)
+        self.assertEqual(locale["direction"], language.direction)
