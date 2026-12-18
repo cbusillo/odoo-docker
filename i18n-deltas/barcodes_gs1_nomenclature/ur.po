@@ -1,0 +1,45 @@
+# Machine-translated draft. Pending native-speaker review.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo 20.0\n"
+"PO-Revision-Date: 2026-12-18 00:00-0500\n"
+"Last-Translator: Odoo Docker contributors\n"
+"Language-Team: ur\n"
+"Language: ur\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: barcodes_gs1_nomenclature
+#: model:ir.model.fields.selection,name:barcodes_gs1_nomenclature.selection__barcode_rule__type__use_date
+msgid "Best before Date"
+msgstr "اس تاریخ سے پہلے استعمال بہتر ہے"
+
+#. module: barcodes_gs1_nomenclature
+#: model:ir.model.fields.selection,name:barcodes_gs1_nomenclature.selection__barcode_rule__type__location_dest
+msgid "Destination location"
+msgstr "منزل کا مقام"
+
+#. module: barcodes_gs1_nomenclature
+#. odoo-javascript
+#: code:addons/barcodes_gs1_nomenclature/static/src/js/barcode_parser.js:0
+msgid "Invalid barcode: can't be formated as date"
+msgstr "غلط بارکوڈ: اسے تاریخ کے طور پر نہیں پڑھا جا سکتا"
+
+#. module: barcodes_gs1_nomenclature
+#. odoo-javascript
+#: code:addons/barcodes_gs1_nomenclature/static/src/js/barcode_parser.js:0
+msgid "Invalid barcode: the check digit is incorrect"
+msgstr "غلط بارکوڈ: چیک ہندسہ درست نہیں ہے"
+
+#. module: barcodes_gs1_nomenclature
+#: model:ir.model.fields.selection,name:barcodes_gs1_nomenclature.selection__barcode_rule__type__pack_date
+msgid "Pack Date"
+msgstr "پیک کرنے کی تاریخ"
+
+#. module: barcodes_gs1_nomenclature
+#. odoo-javascript
+#: code:addons/barcodes_gs1_nomenclature/static/src/js/barcode_parser.js:0
+msgid "This barcode can't be parsed by any barcode rules."
+msgstr "کوئی بارکوڈ قاعدہ اس بارکوڈ کو نہیں پڑھ سکا۔"

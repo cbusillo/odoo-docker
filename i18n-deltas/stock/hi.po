@@ -1,0 +1,103 @@
+# Machine-translated draft. Pending native-speaker review.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo 20.0\n"
+"PO-Revision-Date: 2026-12-18 00:00-0500\n"
+"Last-Translator: Odoo Docker contributors\n"
+"Language-Team: hi\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: stock
+#: model_terms:ir.ui.view,arch_db:stock.view_picking_form
+msgid "<span class=\"o_stat_text\">Next Transfer</span>"
+msgstr "<span class=\"o_stat_text\">अगला ट्रांसफ़र</span>"
+
+#. module: stock
+#: model_terms:ir.ui.view,arch_db:stock.view_picking_form
+msgid "Additional Info"
+msgstr "अतिरिक्त जानकारी"
+
+#. module: stock
+#: model_terms:ir.ui.view,arch_db:stock.view_picking_form
+msgid "Are you sure you want to cancel this transfer?"
+msgstr "क्या आप इस ट्रांसफ़र को रद्द करना चाहते हैं?"
+
+#. module: stock
+#: model_terms:ir.ui.view,arch_db:stock.view_backorder_confirmation
+msgid "Backorder creation"
+msgstr "बाकी मात्रा के लिए अलग ट्रांसफ़र बनाना"
+
+#. module: stock
+#: model:ir.model.fields,field_description:stock.field_stock_picking_type__create_backorder
+#: model_terms:ir.ui.view,arch_db:stock.view_backorder_confirmation
+msgid "Create Backorder"
+msgstr "बाकी मात्रा के लिए अलग ट्रांसफ़र बनाएँ"
+
+#. module: stock
+#. odoo-javascript
+#: code:addons/stock/static/src/client_actions/multi_print.js:0
+msgid "HTML reports cannot be auto-printed, skipping report: %s"
+msgstr "HTML रिपोर्ट अपने आप प्रिंट नहीं की जा सकती। यह रिपोर्ट छोड़ रहे हैं: %s"
+
+#. module: stock
+#: model:ir.actions.act_window,name:stock.stock_picking_type_action
+msgid "Inventory Overview"
+msgstr "इन्वेंटरी का सारांश"
+
+#. module: stock
+#: model_terms:ir.ui.view,arch_db:stock.view_picking_form
+msgid "Mark as To Do"
+msgstr "काम के लिए तैयार चिह्नित करें"
+
+#. module: stock
+#. odoo-javascript
+#: code:addons/stock/static/src/views/picking_form/stock_move_one2many.xml:0
+msgid "Move a Pack"
+msgstr "पैकेज ट्रांसफ़र करें"
+
+#. module: stock
+#: model_terms:ir.ui.view,arch_db:stock.view_picking_form
+msgid "Receive From"
+msgstr "प्राप्ति का स्रोत"
+
+#. module: stock
+#. odoo-javascript
+#: code:addons/stock/static/src/client_actions/multi_print.js:0
+msgid "Report Printing Error"
+msgstr "रिपोर्ट प्रिंट करने में त्रुटि"
+
+#. module: stock
+#. odoo-javascript
+#. odoo-python
+#: code:addons/stock/models/stock_move.py:0
+#: code:addons/stock/static/src/views/list/stock_add_package_list_view.js:0
+#: code:addons/stock/static/src/views/picking_form/stock_move_one2many.js:0
+msgid "Select Packages to Move"
+msgstr "ट्रांसफ़र के लिए पैकेज चुनें"
+
+#. module: stock
+#: model_terms:ir.ui.view,arch_db:stock.view_picking_form
+msgid "Select a Product..."
+msgstr "पार्ट चुनें..."
+
+#. module: stock
+#. odoo-javascript
+#: code:addons/stock/static/src/views/list/inventory_report_list_model.js:0
+msgid "This record already exists"
+msgstr "यह रिकॉर्ड पहले से मौजूद है"
+
+#. module: stock
+#: model_terms:ir.ui.view,arch_db:stock.view_backorder_confirmation
+msgid "You have processed less products than the initial demand."
+msgstr "आपने शुरू में माँगी गई मात्रा से कम पार्ट प्रोसेस किए हैं।"
+
+#. module: stock
+#. odoo-javascript
+#: code:addons/stock/static/src/views/list/inventory_report_list_model.js:0
+msgid ""
+"You tried to create a record that already exists. The existing record was modified instead."
+msgstr "यह रिकॉर्ड पहले से मौजूद था, इसलिए उसी रिकॉर्ड में बदलाव किया गया।"

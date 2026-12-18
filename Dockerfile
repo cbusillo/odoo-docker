@@ -273,6 +273,13 @@ COPY --from=runtime-pythondeps /usr/local/lib/node_modules/rtlcss/ /usr/local/li
 COPY --from=odoo-source --chown=ubuntu:ubuntu /source/odoo /odoo
 COPY --chown=ubuntu:ubuntu launchplane/addons /opt/launchplane/addons
 COPY --from=community-addons --chown=ubuntu:ubuntu /source/addons/ /opt/launchplane/addons/
+
+ARG ODOO_SOURCE_REF
+RUN --mount=type=bind,source=i18n-deltas,target=/tmp/i18n-deltas \
+    --mount=type=bind,source=scripts/install-i18n-deltas.py,target=/tmp/install-i18n-deltas.py \
+    if [ "${ODOO_SOURCE_REF}" = "20.0" ]; then \
+      /venv/bin/python /tmp/install-i18n-deltas.py /tmp/i18n-deltas /odoo/addons /odoo/odoo/addons /opt/launchplane/addons; \
+    fi
 COPY scripts/odoo-bin-wrapper.sh /usr/local/bin/odoo-bin-wrapper.sh
 COPY scripts/configure-dev-addon-paths.sh /usr/local/bin/configure-dev-addon-paths.sh
 COPY scripts/odoo-python-sync.sh /usr/local/bin/odoo-python-sync.sh
