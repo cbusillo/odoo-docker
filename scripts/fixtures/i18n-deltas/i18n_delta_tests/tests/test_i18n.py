@@ -1,3 +1,4 @@
+import odoo
 from odoo import Command
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import file_open
@@ -16,12 +17,13 @@ class TestImageTranslationDeltas(TransactionCase):
             with self.subTest(language=language.code):
                 self._check_stock_catalog(language)
 
-    def _check_stock_catalog(self, language: "odoo.model.res.lang") -> None:
+    def _check_stock_catalog(self, language: "odoo.model.res_lang") -> None:
         view_name = "view_picking_form"
         with file_open(f"stock/i18n_extra/{language.iso_code}.po", "rb") as catalog:
             entries = list(PoFileReader(catalog))
 
-        view = self.env.ref(f"stock.{view_name}").with_context(lang=language.code)
+        view_id = self.env.ref(f"stock.{view_name}").id
+        view = self.env["ir.ui.view"].browse(view_id).with_context(lang=language.code)
         view_terms = {row["value"] for row in entries if row.get("imd_name") == view_name and row["type"] == "model_terms"}
         actual_terms: set[str] = set()
         xml_translate(actual_terms.add, view.arch_db)
