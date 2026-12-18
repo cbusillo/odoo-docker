@@ -17,5 +17,5 @@ for attempt in $(seq 60); do
     fi
     sleep 1
 done
-echo "PostgreSQL did not become ready" >&2
+echo "PostgreSQL did not become ready after ${attempt} checks" >&2
 exit 1
