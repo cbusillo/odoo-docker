@@ -248,6 +248,12 @@ switch. These are observations at their recorded times, not a promise that a
 later request will succeed. Launchplane coordinates the final switch and public
 post-switch verification; HTTP 200 from liveness or `/web/health` is insufficient.
 
+## Staff translations
+
+The 20.0 image ships temporary [staff translation deltas](i18n-deltas/README.md)
+for selected screens in Hindi, Urdu and Latin American Spanish. Each catalog
+lives in the owning module's `i18n_extra/` directory in the image.
+
 ## CLI Contract
 
 - `/odoo/odoo-bin` is a compatibility wrapper over upstream

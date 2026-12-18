@@ -1,0 +1,99 @@
+# Machine-translated draft. Pending native-speaker review.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo 20.0\n"
+"PO-Revision-Date: 2026-12-18 00:00-0500\n"
+"Last-Translator: Odoo Docker contributors\n"
+"Language-Team: ur\n"
+"Language: ur\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: document_page
+#: model:ir.model.fields,field_description:document_page.field_document_page__activity_plans_ids
+msgid "Activity Plans"
+msgstr "سرگرمی کے منصوبے"
+
+#. module: document_page
+#: model:ir.actions.act_window,name:document_page.action_browse_all_content
+#: model:ir.actions.act_window,name:document_page.action_browse_top_content
+#: model:ir.ui.menu,name:document_page.menu_browse_content
+msgid "Browse Wiki Content"
+msgstr "ویکی کا مواد دیکھیں"
+
+#. module: document_page
+#: model:ir.ui.menu,name:document_page.menu_category
+#: model_terms:ir.ui.view,arch_db:document_page.view_wiki_filter
+msgid "Categories"
+msgstr "زمرے"
+
+#. module: document_page
+#: model:ir.actions.act_window,name:document_page.action_category
+#: model:ir.model.fields,field_description:document_page.field_document_page__parent_id
+#: model:ir.model.fields.selection,name:document_page.selection__document_page__type__category
+#: model_terms:ir.ui.view,arch_db:document_page.view_category_form
+#: model_terms:ir.ui.view,arch_db:document_page.view_document_category_filter
+#: model_terms:ir.ui.view,arch_db:document_page.view_wiki_filter
+#: model_terms:ir.ui.view,arch_db:document_page.view_wiki_form
+msgid "Category"
+msgstr "زمرہ"
+
+#. module: document_page
+#: model:ir.model.fields,field_description:document_page.field_document_page__content
+#: model:ir.model.fields,field_description:document_page.field_document_page_history__content
+#: model:ir.model.fields.selection,name:document_page.selection__document_page__type__content
+#: model_terms:ir.ui.view,arch_db:document_page.view_document_category_filter
+#: model_terms:ir.ui.view,arch_db:document_page.view_wiki_filter
+#: model_terms:ir.ui.view,arch_db:document_page.wiki_history_form
+msgid "Content"
+msgstr "مواد"
+
+#. module: document_page
+#: model:ir.model.fields,help:document_page.field_document_page__draft_summary
+msgid "Describe the changes made"
+msgstr "کی گئی تبدیلیوں کی وضاحت کریں"
+
+#. module: document_page
+#: model_terms:ir.ui.view,arch_db:document_page.view_document_category_filter
+msgid "Document Category"
+msgstr "دستاویز کا زمرہ"
+
+#. module: document_page
+#: model:ir.actions.report,name:document_page.report_document_page
+#: model:ir.model,name:document_page.model_document_page
+#: model:ir.module.module,shortdesc:base.module_document_page
+#: model_terms:ir.ui.view,arch_db:document_page.view_wiki_filter
+#: model_terms:ir.ui.view,arch_db:document_page.view_wiki_form
+#: model_terms:ir.ui.view,arch_db:document_page.view_wiki_menu_form
+msgid "Document Page"
+msgstr "دستاویز کا صفحہ"
+
+#. module: document_page
+#: model:ir.model.fields,field_description:document_page.field_document_page__image
+msgid "Image"
+msgstr "تصویر"
+
+#. module: document_page
+#: model:ir.model.fields,field_description:document_page.field_document_page__content_uid
+#: model_terms:ir.ui.view,arch_db:document_page.view_document_category_filter
+#: model_terms:ir.ui.view,arch_db:document_page.view_wiki_filter
+msgid "Last Contributor"
+msgstr "آخری حصہ ڈالنے والا"
+
+#. module: document_page
+#: model:ir.actions.act_window,name:document_page.action_related_page_history
+msgid "Page History"
+msgstr "صفحے کی تاریخ"
+
+#. module: document_page
+#: model:ir.actions.act_window,name:document_page.action_page
+#: model:ir.ui.menu,name:document_page.menu_page model:ir.ui.menu,name:document_page.menu_wiki
+msgid "Pages"
+msgstr "صفحات"
+
+#. module: document_page
+#: model_terms:ir.ui.view,arch_db:document_page.view_browse_top_document_filter
+msgid "Top Level Ressources"
+msgstr "سب سے اوپر کی سطح کے وسائل"
