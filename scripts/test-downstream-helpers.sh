@@ -791,7 +791,7 @@ odoo-python-sync.sh prod
 		exit 1
 	fi
 	printf '%s\n' "${output}"
-	grep -Fq 'certifi/__init__.py' <<<"${output}"
+	grep -Fq 'has modified file content: certifi/__init__.py' <<<"${output}"
 }
 
 assert_strict_evidence_is_deterministic() {
