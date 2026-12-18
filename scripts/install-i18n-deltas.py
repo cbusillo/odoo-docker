@@ -7,9 +7,9 @@ import polib
 
 PLACEHOLDER = re.compile(
     r"%(?:%|(?:\([\w. ]+\)|\d+\$)?[#0 +'-]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[diouxXeEfFgGcrsa])"
-    r"|\{(?:[\w.]+)?(?:![rsa])?(?::[^{}]+)?\}"
+    r"|\{(?:[\w.]+)?(?:![rsa])?(?::[^{}]+)?}"
 )
-MARKUP = re.compile(r"<(?:/?[a-zA-Z]|!)[^<>]*(?:>|$)|&(?:#\w+|[a-zA-Z][\w]+);")
+MARKUP = re.compile(r"<(?:/?[a-zA-Z]|!)[^<>]*(?:>|$)|&(?:#\w+|[a-zA-Z]\w+);")
 
 
 def validate_catalog(catalog: Path) -> None:
