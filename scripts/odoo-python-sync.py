@@ -805,6 +805,26 @@ def package_source(
     )
 
 
+def distribution_payload_records(record: str) -> list[list[str]]:
+    rows = list(csv.reader(io.StringIO(record, newline="")))
+    record_directories = [
+        row[0].removesuffix("/RECORD")
+        for row in rows
+        if len(row) == 3
+        and row[0].endswith(".dist-info/RECORD")
+        and row[0].count("/") == 1
+        and row[1:] == ["", ""]
+    ]
+    if len(record_directories) != 1:
+        return rows
+    (dist_info,) = record_directories
+    installer_records = {
+        f"{dist_info}/{file_name}"
+        for file_name in ("INSTALLER", "REQUESTED", "direct_url.json")
+    }
+    return [row for row in rows if not row or row[0] not in installer_records]
+
+
 def distribution_content_sha256(distribution: metadata.Distribution) -> str:
     package_metadata = distribution.read_text("METADATA")
     record = distribution.read_text("RECORD")
@@ -812,26 +832,8 @@ def distribution_content_sha256(distribution: metadata.Distribution) -> str:
         raise SyncError(
             f"Installed package {distribution.metadata.get('Name', '')} lacks metadata evidence"
         )
-    name = canonical_package_name(distribution.metadata.get("Name", "")).replace("-", "_")
-    dist_info = f"{name}-{distribution.version}.dist-info"
-    installer_records = {
-        f"{dist_info}/{file_name}"
-        for file_name in ("INSTALLER", "REQUESTED", "direct_url.json")
-    }
-    payload_records = (
-        [
-            row
-            for row in csv.reader(io.StringIO(record, newline=""))
-            if not row or row[0] not in installer_records
-        ]
-        if record is not None
-        else None
-    )
-    direct_url = distribution.read_text("direct_url.json")
-    contents = json.dumps(
-        [package_metadata, payload_records, json.loads(direct_url) if direct_url else None],
-        sort_keys=True,
-    )
+    payload_records = distribution_payload_records(record) if record is not None else None
+    contents = json.dumps([package_metadata, payload_records, distribution.read_text("direct_url.json")])
     return hashlib.sha256(contents.encode()).hexdigest()
 
 
