@@ -100,6 +100,11 @@ mkdir -p \
 	"${layout_only_root}" \
 	"${empty_project_root}/addons/code_only"
 
+base_certifi_requirement="$(
+	docker run --rm --entrypoint /bin/bash "${image_reference}" -c \
+		'grep "^certifi==" /opt/launchplane/base-python-constraints.txt'
+)"
+
 cat >"${legacy_root}/pyproject.toml" <<'EOF'
 [build-system]
 requires = ["hatchling>=1.25"]
@@ -136,11 +141,12 @@ cat >"${legacy_root}/addons/test_local_pkg/test_local_pkg/__init__.py" <<'EOF'
 VALUE = "legacy-local-package-installed"
 EOF
 
-cat >"${strict_support_root}/pyproject.toml" <<'EOF'
+cat >"${strict_support_root}/pyproject.toml" <<EOF
 [project]
 name = "odoo-support-runtime"
 version = "0.0.0"
 dependencies = [
+    "${base_certifi_requirement}",
     "hatchling==1.27.0",
     "python-slugify==8.0.4",
 ]
@@ -760,6 +766,30 @@ assert_final_environment_incompatibility_fails() {
 		"${image_reference}" -lc "set -euo pipefail; uv pip uninstall --python /venv/bin/python urllib3; odoo-python-sync.sh prod"
 }
 
+assert_modified_base_file_fails() {
+	local output
+	if output="$(docker run --rm \
+		-v "${strict_support_root}:/opt/runtime" \
+		-v "${strict_tenant_root}:/opt/project" \
+		--entrypoint /bin/bash \
+		"${image_reference}" -lc "
+set -euo pipefail
+/venv/bin/python - <<'PY'
+from importlib.metadata import distribution
+
+payload = distribution('certifi').locate_file('certifi/__init__.py')
+contents = payload.read_bytes()
+payload.write_bytes(bytes([contents[0] ^ 1]) + contents[1:])
+PY
+odoo-python-sync.sh prod
+" 2>&1)"; then
+		echo "Expected failure after modifying an inherited package file" >&2
+		exit 1
+	fi
+	printf '%s\n' "${output}"
+	grep -Fq 'Installed package certifi has modified file content: certifi/__init__.py' <<<"${output}"
+}
+
 assert_strict_evidence_is_deterministic() {
 	local first_evidence="${test_root}/evidence-first"
 	local second_evidence="${test_root}/evidence-second"
@@ -1037,6 +1067,7 @@ run_legacy_sync_check dev
 run_partial_strict_check "${strict_support_root}" "${empty_project_root}" support_runtime
 run_partial_strict_check "${layout_only_root}" "${strict_tenant_root}" tenant
 run_strict_sync_check prod "${strict_external_root}"
+assert_modified_base_file_fails
 run_strict_sync_check dev "${test_root}/empty-external"
 assert_manifest_backed_external_addons
 assert_base_package_override_fails

@@ -3,21 +3,22 @@ from __future__ import annotations
 
 import argparse
 import base64
-from dataclasses import dataclass
+import csv
 import hashlib
-from importlib import metadata
+import io
 import json
 import os
-from pathlib import Path, PurePosixPath
 import platform
 import re
 import subprocess
 import sys
 import tempfile
 import tomllib
+from dataclasses import dataclass
+from importlib import metadata
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote, urlsplit, urlunsplit
-
 
 SUPPORT_ROOT = Path("/opt/runtime")
 TENANT_ROOT = Path("/opt/project")
@@ -805,16 +806,33 @@ def package_source(
 
 
 def distribution_content_sha256(distribution: metadata.Distribution) -> str:
-    contents: list[str] = []
-    for file_name in ("METADATA", "RECORD"):
-        value = distribution.read_text(file_name)
-        if value is not None:
-            contents.append(f"{file_name}\0{value}")
-    if not contents:
+    package_metadata = distribution.read_text("METADATA")
+    record = distribution.read_text("RECORD")
+    if package_metadata is None and record is None:
         raise SyncError(
             f"Installed package {distribution.metadata.get('Name', '')} lacks metadata evidence"
         )
-    return hashlib.sha256("\0".join(contents).encode()).hexdigest()
+    name = canonical_package_name(distribution.metadata.get("Name", "")).replace("-", "_")
+    dist_info = f"{name}-{distribution.version}.dist-info"
+    installer_records = {
+        f"{dist_info}/{file_name}"
+        for file_name in ("INSTALLER", "REQUESTED", "direct_url.json")
+    }
+    payload_records = (
+        [
+            row
+            for row in csv.reader(io.StringIO(record, newline=""))
+            if not row or row[0] not in installer_records
+        ]
+        if record is not None
+        else None
+    )
+    direct_url = distribution.read_text("direct_url.json")
+    contents = json.dumps(
+        [package_metadata, payload_records, json.loads(direct_url) if direct_url else None],
+        sort_keys=True,
+    )
+    return hashlib.sha256(contents.encode()).hexdigest()
 
 
 def installed_package_identities(
