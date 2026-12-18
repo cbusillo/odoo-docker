@@ -349,6 +349,11 @@ post-switch verification; HTTP 200 from liveness or `/web/health` is insufficien
   platform-specific package evidence to
   `/opt/launchplane/evidence/dependency-provenance.json`. The producer combines
   one sidecar per target platform before publishing artifact provenance.
+- Layout 2 preserves inherited package versions, sources, and payloads even
+  when a locked install marks an inherited package as directly requested.
+  The identity comparison excludes installer bookkeeping rows from RECORD
+  and checks direct URL provenance separately. The installed-file and
+  ownership checks still validate the complete RECORD.
 - VCS package evidence uses `owner/repository` identities for GitHub sources
   and sanitized HTTPS or SSH URLs for other hosts, with any terminal `.git`
   suffix removed. `packages_sha256` hashes the exact canonical package array
