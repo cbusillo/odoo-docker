@@ -79,7 +79,7 @@ msgstr "منزل کا مقام"
 #. odoo-javascript
 #: code:addons/stock/static/src/client_actions/multi_print.js:0
 msgid "HTML reports cannot be auto-printed, skipping report: %s"
-msgstr "HTML رپورٹ خودکار طور پر پرنٹ نہیں ہو سکتی۔ یہ رپورٹ چھوڑ دی گئی: %s"
+msgstr "HTML رپورٹ خودکار طور پر پرنٹ نہیں ہو سکتی۔ یہ رپورٹ چھوڑ دی گئی: ⁨%s⁩"
 
 #. module: stock
 #. odoo-python
@@ -120,6 +120,11 @@ msgstr "کارروائی کے لیے تیار نشان لگائیں"
 #: code:addons/stock/static/src/views/picking_form/stock_move_one2many.xml:0
 msgid "Move a Pack"
 msgstr "پیکیج منتقل کریں"
+
+#. module: stock
+#: model_terms:ir.ui.view,arch_db:stock.view_backorder_confirmation
+msgid "No Backorder"
+msgstr "باقی مقدار کے لیے الگ منتقلی نہ بنائیں"
 
 #. module: stock
 #. odoo-python
