@@ -1187,7 +1187,7 @@ jobs:
 
       - name: Scan the exact published amd64 digest
         id: published_scan
-        uses: cbusillo/.github/actions/scan-image@196897ef90f4af80f5605fd4655846b8602e9897 # main
+        uses: cbusillo/.github/actions/scan-image@ed0f5c1dee80fd92737635e4cb4ec8595b1cdcbc # main
         with:
           image: ${{ steps.published.outputs.image }}
           database-cache: ${{ steps.publish_database.outputs.cache }}
