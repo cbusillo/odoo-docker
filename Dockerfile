@@ -34,7 +34,6 @@ RUN set -eux; \
       git -C odoo apply /patches/20.0-pdf-media-box.patch; \
       git -C odoo apply /patches/20.0-link-label-decoration.patch; \
       git -C odoo apply /patches/20.0-upgrade-view-not-null.patch; \
-      git -C odoo apply /patches/20.0-session-onchange.patch; \
     fi
 
 # Community addons for 20.0 on the image-owned addons path. No module here auto-installs.
