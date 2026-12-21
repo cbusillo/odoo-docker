@@ -617,7 +617,7 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   `base:TestIrAttachment.test_10_image_autoresize` on both Odoo 19 and 20.
   On Odoo 20, it runs web onchanges for language, timezone and phone as
   the user and as an administrator, and checks that session devices stay
-  scoped to the user and missing device data is empty.
+  scoped to the user.
   On images carrying Product Sequence, the smoke installs it over active and
   archived goods and services and compares their stored references and barcodes.
   When Audit Log is packaged, the smoke checks that it stays uninstalled on the

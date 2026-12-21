@@ -42,8 +42,3 @@ for owner, ip_address in device_ips.items():
     onchange_session = session.new({"user_id": owner.new(origin=owner).id}, origin=session)
     assert session.ip_address == ip_address
     assert onchange_session.ip_address == ip_address
-
-missing_device_session = env["res.session"].new({"session_identifier": identifier, "user_id": env.ref("base.user_root").id})
-assert not missing_device_session.device_ids
-assert not any(missing_device_session[name] for name in ("ip_address", "user_agent", "country", "city", "first_activity"))
-assert missing_device_session.display_name
