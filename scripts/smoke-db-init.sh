@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-fixture_dir="$(cd "$(dirname "$0")/fixtures" && pwd)"
+repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
+fixture_dir="${repo_dir}/scripts/fixtures"
 image_reference="${1:?Usage: scripts/smoke-db-init.sh <image-reference>}"
 
 suffix="${RANDOM:-0}-$$"
@@ -141,13 +142,23 @@ if [[ -f /opt/launchplane/addons/auditlog/__manifest__.py ]]; then
 fi
 " < "${fixture_dir}/auditlog/website.py"
 
-docker run --rm -i --network "${network_name}" \
+COPYFILE_DISABLE=1 tar -C "${repo_dir}" -cf - scripts/fixtures/product_sequence/first_install.py tests/fixtures/preferences_onchange.py \
+	| docker run --rm -i --network "${network_name}" \
 	-e PGHOST="${postgres_container}" -e PGUSER="${db_user}" -e ODOO_DB_PASSWORD="${db_password}" \
 	--entrypoint /bin/bash "${image_reference}" -ec '
-if [[ -f /opt/launchplane/addons/product_sequence/__manifest__.py ]]; then
-  odoo-bin shell -d "$1" --addons-path="${ODOO_ADDONS_PATH}" --no-http --log-level=warn
+db_name="$1"
+fixture_root="$(mktemp -d)"
+tar -xf - -C "${fixture_root}"
+run_fixture() {
+  odoo-bin shell -d "${db_name}" --addons-path="${ODOO_ADDONS_PATH}" --no-http --log-level=warn < "${fixture_root}/$1"
+}
+if grep -Eq "^version_info = \(20," /odoo/odoo/release.py; then
+  run_fixture tests/fixtures/preferences_onchange.py
 fi
-' _ "${db_name}" < "${fixture_dir}/product_sequence/first_install.py"
+if [[ -f /opt/launchplane/addons/product_sequence/__manifest__.py ]]; then
+  run_fixture scripts/fixtures/product_sequence/first_install.py
+fi
+' _ "${db_name}"
 
 for module in base launchplane_runtime_health; do
 	module_state="$(docker exec "${postgres_container}" psql -U "${db_user}" -d "${db_name}" -Atc "select state from ir_module_module where name = '${module}';")"
