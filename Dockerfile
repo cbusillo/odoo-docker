@@ -42,17 +42,17 @@ RUN set -eux; \
 FROM --platform=$BUILDPLATFORM alpine/git:v2.54.1@sha256:27279f417b0d0f6267fe22468fb12ecc2dd84783e6b44a6642d1c31f61e174b7 AS community-addons
 ARG ODOO_SOURCE_REF
 ARG MUK_MODULES_REPOSITORY=https://github.com/muk-it/odoo-modules.git
-ARG MUK_MODULES_REV=209976f54fafb58e7a61412cc922261e0ea810ef
+ARG MUK_MODULES_REV=7e633c65bcaed7a4e053fbf8c3f3981ac82b4866
 ARG MUK_THEME_MODULES="muk_web_theme muk_web_utils muk_web_group muk_web_chatter muk_web_dialog muk_web_appsbar muk_web_colors muk_web_refresh muk_web_list_column muk_web_list_mode"
 ARG OCA_KNOWLEDGE_REPOSITORY=https://github.com/OCA/knowledge.git
-ARG OCA_KNOWLEDGE_REV=24f63b008632f58bcac0e78fcb4f0e55f1507d65
+ARG OCA_KNOWLEDGE_REV=01f7804b8ebb2b35baf29e0ee53be3f656c41385
 ARG OCA_KNOWLEDGE_MODULES="document_page document_knowledge"
 ARG OCA_WEB_REPOSITORY=https://github.com/OCA/web.git
-ARG OCA_WEB_REV=2486b3af84d34e4944f7dc3b8a3453ca2ecd0291
+ARG OCA_WEB_REV=6af727582add72e0e00ea132fa527ccceb63a4bd
 ARG OCA_PRODUCT_ATTRIBUTE_REPOSITORY=https://github.com/OCA/product-attribute.git
 ARG OCA_PRODUCT_ATTRIBUTE_REV=b0aa90757aea6057f764fb0938550b76a465a0a1
 ARG OCA_HELPDESK_REPOSITORY=https://github.com/OCA/helpdesk.git
-ARG OCA_HELPDESK_REV=b938ea43fef100d165a183d8821e93cdd021fc02
+ARG OCA_HELPDESK_REV=53fce29ab66171532158804fc4dbd90d95c43fb6
 ARG OCA_SERVER_TOOLS_REPOSITORY=https://github.com/OCA/server-tools.git
 ARG OCA_SERVER_TOOLS_REV=5c998f430dfdb9824e3d032b0cfe58cc914bcf81
 ARG OCA_SERVER_TOOLS_NAME_SEARCH_REPOSITORY=https://github.com/OCA/server-tools.git
