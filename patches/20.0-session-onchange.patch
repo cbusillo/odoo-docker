@@ -1,0 +1,37 @@
+Drop this patch once Odoo 20.0 carries its own fix for session information during onchange.
+
+diff --git a/odoo/addons/base/models/res_device.py b/odoo/addons/base/models/res_device.py
+--- a/odoo/addons/base/models/res_device.py
++++ b/odoo/addons/base/models/res_device.py
+@@ -214,7 +214,7 @@ class ResDevice(models.Model):
+
+     def _compute_device_info(self):
+         for device in self:
+-            platform, browser, browser_version, browser_language = self.__user_agent_parser(device.user_agent)
++            platform, browser, browser_version, browser_language = self.__user_agent_parser(device.user_agent or '')
+             device.platform = platform or _('Unknown')
+             device.browser = browser or _('Unknown')
+             device.browser_version = browser_version or _('Unknown')
+@@ -296,11 +296,10 @@ class ResSession(models.Model):
+             session_map[session_identifier, user.id] = device_ids.sorted('last_activity', reverse=True)
+
+         for session in self:
+-            device_ids = session_map[session.session_identifier, session.user_id.id]
++            device_ids = session_map.get((session.session_identifier, session.user_id._origin.id), self.env['res.device'])
+             session.device_ids = device_ids
+
+-            # If a `res.session` record exists, there is at least one `res.device` record
+-            last_device_id = device_ids[0]  # because order is `last_activity desc`
++            last_device_id = device_ids[:1]
+
+             if session.is_current and \
+                 (current_device_id := device_ids.filtered('is_current')):
+@@ -313,7 +312,7 @@ class ResSession(models.Model):
+             session.user_agent = last_device_id.user_agent
+             session.country = last_device_id.country
+             session.city = last_device_id.city
+-            session.first_activity = min(device_ids.mapped('first_activity'))
++            session.first_activity = min(device_ids.mapped('first_activity'), default=False)
+
+     def _compute_display_name(self):
+         for session in self:
