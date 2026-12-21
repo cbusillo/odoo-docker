@@ -100,6 +100,14 @@ mkdir -p \
 	"${layout_only_root}" \
 	"${empty_project_root}/addons/code_only"
 
+base_certifi_requirement="$(
+	docker run --rm --entrypoint /bin/bash "${image_reference}" -c \
+		'grep "^certifi==" /opt/launchplane/base-python-constraints.txt'
+)" || {
+	echo "Expected certifi in the inherited package catalog for the locked-install test" >&2
+	exit 1
+}
+
 cat >"${legacy_root}/pyproject.toml" <<'EOF'
 [build-system]
 requires = ["hatchling>=1.25"]
@@ -136,11 +144,12 @@ cat >"${legacy_root}/addons/test_local_pkg/test_local_pkg/__init__.py" <<'EOF'
 VALUE = "legacy-local-package-installed"
 EOF
 
-cat >"${strict_support_root}/pyproject.toml" <<'EOF'
+cat >"${strict_support_root}/pyproject.toml" <<EOF
 [project]
 name = "odoo-support-runtime"
 version = "0.0.0"
 dependencies = [
+    "${base_certifi_requirement}",
     "hatchling==1.27.0",
     "python-slugify==8.0.4",
 ]
@@ -760,6 +769,31 @@ assert_final_environment_incompatibility_fails() {
 		"${image_reference}" -lc "set -euo pipefail; uv pip uninstall --python /venv/bin/python urllib3; odoo-python-sync.sh prod"
 }
 
+assert_modified_base_file_fails() {
+	local output
+	if output="$(docker run --rm \
+		-v "${strict_support_root}:/opt/runtime" \
+		-v "${strict_tenant_root}:/opt/project" \
+		-v "${test_root}/empty-external:/opt/extra_addons" \
+		--entrypoint /bin/bash \
+		"${image_reference}" -lc "
+set -euo pipefail
+/venv/bin/python - <<'PY'
+from importlib.metadata import distribution
+
+payload = distribution('certifi').locate_file('certifi/__init__.py')
+contents = payload.read_bytes()
+payload.write_bytes(bytes([contents[0] ^ 1]) + contents[1:])
+PY
+odoo-python-sync.sh prod
+" 2>&1)"; then
+		echo "Expected failure after modifying an inherited package file" >&2
+		exit 1
+	fi
+	printf '%s\n' "${output}"
+	grep -Fq 'has modified file content: certifi/__init__.py' <<<"${output}"
+}
+
 assert_strict_evidence_is_deterministic() {
 	local first_evidence="${test_root}/evidence-first"
 	local second_evidence="${test_root}/evidence-second"
@@ -920,17 +954,37 @@ PY
 "
 }
 
-assert_vcs_repository_canonicalization() {
+assert_package_identity_evidence() {
 	docker run --rm -i \
 		--entrypoint /venv/bin/python \
 		"${image_reference}" - <<'PY'
 import json
 import runpy
+from importlib.metadata import PathDistribution
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 sync = runpy.run_path('/usr/local/lib/odoo-python-sync.py')
 normalize = sync['normalize_vcs_repository']
 package_source = sync['package_source']
 sync_error = sync['SyncError']
+
+with TemporaryDirectory() as root:
+    dist_info = Path(root) / 'Mixed_Case-1.0.dist-info'
+    dist_info.mkdir()
+    (dist_info / 'METADATA').write_text('Name: Mixed-Case\nVersion: 1.0\n')
+    record = dist_info / 'RECORD'
+    payload_row = 'mixed_case/data.dist-info/REQUESTED,sha256=fixture,7\n'
+    contents = f'{dist_info.name}/RECORD,,\n{payload_row}'
+    record.write_text(contents)
+    distribution = PathDistribution(dist_info)
+    fingerprint = sync['distribution_content_sha256']
+    inherited = fingerprint(distribution)
+    requested = f'{dist_info.name}/REQUESTED,sha256=47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU,0\n'
+    record.write_text(contents + requested)
+    assert fingerprint(distribution) == inherited
+    record.write_text(contents.replace(payload_row, payload_row.replace('fixture', 'changed')) + requested)
+    assert fingerprint(distribution) != inherited
 
 assert normalize('https://github.com/OCA/openupgradelib.git') == 'OCA/openupgradelib'
 assert normalize('git+https://github.com/sacherjj/simple_zpl2') == 'sacherjj/simple_zpl2'
@@ -1030,13 +1084,14 @@ assert_external_duplicate_ref_fails
 assert_external_symlink_escape_fails
 assert_strict_skip_addons_fails
 assert_target_platform_mismatch_fails
-assert_vcs_repository_canonicalization
+assert_package_identity_evidence
 
 run_legacy_sync_check prod
 run_legacy_sync_check dev
 run_partial_strict_check "${strict_support_root}" "${empty_project_root}" support_runtime
 run_partial_strict_check "${layout_only_root}" "${strict_tenant_root}" tenant
 run_strict_sync_check prod "${strict_external_root}"
+assert_modified_base_file_fails
 run_strict_sync_check dev "${test_root}/empty-external"
 assert_manifest_backed_external_addons
 assert_base_package_override_fails

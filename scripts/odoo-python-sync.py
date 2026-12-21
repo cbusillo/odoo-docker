@@ -3,21 +3,22 @@ from __future__ import annotations
 
 import argparse
 import base64
-from dataclasses import dataclass
+import csv
 import hashlib
-from importlib import metadata
+import io
 import json
 import os
-from pathlib import Path, PurePosixPath
 import platform
 import re
 import subprocess
 import sys
 import tempfile
 import tomllib
+from dataclasses import dataclass
+from importlib import metadata
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote, urlsplit, urlunsplit
-
 
 SUPPORT_ROOT = Path("/opt/runtime")
 TENANT_ROOT = Path("/opt/project")
@@ -804,17 +805,36 @@ def package_source(
     )
 
 
+def distribution_payload_records(record: str) -> list[list[str]]:
+    rows = list(csv.reader(io.StringIO(record, newline="")))
+    record_directories = [
+        row[0].removesuffix("/RECORD")
+        for row in rows
+        if len(row) == 3
+        and row[0].endswith(".dist-info/RECORD")
+        and row[0].count("/") == 1
+        and row[1:] == ["", ""]
+    ]
+    if len(record_directories) != 1:
+        return rows
+    (dist_info,) = record_directories
+    installer_records = {
+        f"{dist_info}/{file_name}"
+        for file_name in ("INSTALLER", "REQUESTED", "direct_url.json")
+    }
+    return [row for row in rows if not row or row[0] not in installer_records]
+
+
 def distribution_content_sha256(distribution: metadata.Distribution) -> str:
-    contents: list[str] = []
-    for file_name in ("METADATA", "RECORD"):
-        value = distribution.read_text(file_name)
-        if value is not None:
-            contents.append(f"{file_name}\0{value}")
-    if not contents:
+    package_metadata = distribution.read_text("METADATA")
+    record = distribution.read_text("RECORD")
+    if package_metadata is None and record is None:
         raise SyncError(
             f"Installed package {distribution.metadata.get('Name', '')} lacks metadata evidence"
         )
-    return hashlib.sha256("\0".join(contents).encode()).hexdigest()
+    payload_records = distribution_payload_records(record) if record is not None else None
+    contents = json.dumps([package_metadata, payload_records, distribution.read_text("direct_url.json")])
+    return hashlib.sha256(contents.encode()).hexdigest()
 
 
 def installed_package_identities(
