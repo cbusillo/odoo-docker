@@ -14,7 +14,7 @@ docker network create --internal "${network}" >/dev/null
 # PostgreSQL is a network peer and can use the runner's native platform.
 env -u DOCKER_DEFAULT_PLATFORM docker run -d --name "${network}-postgres" --network "${network}" --network-alias db \
     -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=isolated-fixture \
-    postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 >/dev/null
+    postgres:17-trixie@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a >/dev/null
 
 docker run --rm -i --name "${network}-odoo" --network "${network}" \
     -e ODOO_DB_HOST=db -e ODOO_DB_USER=odoo -e ODOO_DB_PASSWORD=isolated-fixture \
