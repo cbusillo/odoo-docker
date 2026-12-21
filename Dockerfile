@@ -86,7 +86,7 @@ RUN set -eux; \
       copy_pinned_modules "${OCA_SERVER_TOOLS_NAME_SEARCH_REPOSITORY}" "${OCA_SERVER_TOOLS_NAME_SEARCH_REV}" AGPL-3 base_name_search_improved; \
     fi
 
-FROM --platform=$BUILDPLATFORM alpine/curl:8.22.0@sha256:f05779b04a6f3c6f228c67118786f5c80d4c4922dd79b0b24c92dc10a74f594f AS wkhtmltox
+FROM --platform=$BUILDPLATFORM alpine/curl:8.23.0@sha256:8692f68b4ecf2fdbf2b07cf17ba114702cfdceb1b374c9973ca8f0e6ced13d37 AS wkhtmltox
 ARG TARGETARCH
 ARG WKHTMLTOPDF_VERSION=0.12.6.1-3
 ARG WKHTMLTOPDF_TARGET=jammy
