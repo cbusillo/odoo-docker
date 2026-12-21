@@ -41,7 +41,7 @@ docker start --attach "${preparation}" >/dev/null
 docker network create --internal "${network}" >/dev/null
 docker run -d --name "${postgres}" --network "${network}" \
     -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=isolated-fixture \
-    postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 >/dev/null
+    postgres:17-trixie@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a >/dev/null
 for _ in {1..60}; do
     if docker exec "${postgres}" pg_isready -h 127.0.0.1 -U odoo >/dev/null 2>&1; then break; fi
     sleep 1
