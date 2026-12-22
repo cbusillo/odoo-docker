@@ -1,4 +1,4 @@
-From 556ad6b0c2f08c87ffaef283678933daf5aa4466 Mon Sep 17 00:00:00 2001
+From b483b8708eff424122a6b6e60eb6e536aab597a4 Mon Sep 17 00:00:00 2001
 From: shiny-code-bot <332303085+shiny-code-app[bot]@users.noreply.github.com>
 Date: Tue, 22 Dec 2026 09:23:48 -0500
 Subject: [PATCH] [IMP] document_page_approval: approve your revision from the
@@ -6,21 +6,21 @@ Subject: [PATCH] [IMP] document_page_approval: approve your revision from the
 
 ---
  .../models/document_page.py                   | 65 ++++++++++++++
- .../models/document_page_history.py           | 63 +++++++++++--
+ .../models/document_page_history.py           | 67 ++++++++++++--
  document_page_approval/readme/USAGE.md        |  6 ++
  .../tests/test_document_page_approval.py      | 89 +++++++++++++++++--
  .../views/document_page_approval.xml          |  9 ++
- 5 files changed, 218 insertions(+), 14 deletions(-)
+ 5 files changed, 220 insertions(+), 16 deletions(-)
 
 diff --git a/document_page_approval/models/document_page.py b/document_page_approval/models/document_page.py
-index 9d4d511..e942263 100644
+index 9d4d511..addeed8 100644
 --- a/document_page_approval/models/document_page.py
 +++ b/document_page_approval/models/document_page.py
 @@ -2,9 +2,14 @@
  # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
  
  
-+from typing import Self
++from typing import Literal, Self
 +
  from odoo import api, fields, models
 +from odoo.exceptions import AccessError, UserError
@@ -94,7 +94,7 @@ index 9d4d511..e942263 100644
 +            raise AccessError(self.env._("Use page content to create a revision."))
 +        return super().create(vals_list)
 +
-+    def write(self, vals: dict) -> bool:
++    def write(self, vals: dict) -> Literal[True]:
 +        if (
 +            not self.env.su
 +            and self.env.context.get("document_page_approval_action")
@@ -120,21 +120,21 @@ index 9d4d511..e942263 100644
  
      def action_changes_pending_approval(self):
 diff --git a/document_page_approval/models/document_page_history.py b/document_page_approval/models/document_page_history.py
-index 01757b4..eb82b73 100644
+index 01757b4..9e97d74 100644
 --- a/document_page_approval/models/document_page_history.py
 +++ b/document_page_approval/models/document_page_history.py
 @@ -2,8 +2,13 @@
  # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
  
  
-+from typing import Self
++from typing import Final, Literal, Self
 +
  from odoo import api, fields, models
 -from odoo.exceptions import UserError, ValidationError
 +from odoo.exceptions import AccessError, UserError, ValidationError
 +
-+_APPROVAL_ACTION = object()
-+_APPROVAL_FIELDS = frozenset({"state", "approved_uid", "approved_date"})
++_APPROVAL_ACTION: Final = object()
++_APPROVAL_FIELDS: Final = frozenset({"state", "approved_uid", "approved_date"})
  
  
  class DocumentPageHistory(models.Model):
@@ -165,7 +165,7 @@ index 01757b4..eb82b73 100644
 +                self._check_approval_values(defaults | vals)
 +        return super().create(vals_list)
 +
-+    def write(self, vals: dict) -> bool:
++    def write(self, vals: dict) -> Literal[True]:
 +        if (
 +            not self.env.su
 +            and self.env.context.get("document_page_approval_action")
@@ -225,14 +225,25 @@ index 01757b4..eb82b73 100644
                  groups_str = ", ".join(
                      g.display_name for g in rec.page_id.approver_group_ids
                  )
-@@ -114,6 +158,7 @@ class DocumentPageHistory(models.Model):
+@@ -114,7 +158,8 @@ class DocumentPageHistory(models.Model):
                  )
  
              # Update state
-+            rec = rec._in_approval_action()
-             rec.write(
+-            rec.write(
++            approving = rec._in_approval_action()
++            approving.write(
                  {
                      "state": "approved",
+                     "approved_date": fields.Datetime.now(),
+@@ -122,7 +167,7 @@ class DocumentPageHistory(models.Model):
+                 }
+             )
+             # Trigger computed field update
+-            rec.page_id._compute_history_head()
++            approving.page_id._compute_history_head()
+             # Notify state change
+             rec.message_post(
+                 subtype_xmlid="mail.mt_comment",
 @@ -142,7 +187,10 @@ class DocumentPageHistory(models.Model):
  
      def action_cancel(self):
@@ -268,7 +279,7 @@ index 6c0e11b..33f956a 100644
 +newer than the currently published revision. Use **Change Requests** to review
 +other proposals.
 diff --git a/document_page_approval/tests/test_document_page_approval.py b/document_page_approval/tests/test_document_page_approval.py
-index 66bbfd1..d9640ae 100644
+index 66bbfd1..c27ed9e 100644
 --- a/document_page_approval/tests/test_document_page_approval.py
 +++ b/document_page_approval/tests/test_document_page_approval.py
 @@ -105,6 +105,77 @@ class TestDocumentPageApproval(BaseCommon):
@@ -341,7 +352,7 @@ index 66bbfd1..d9640ae 100644
 +        with self.assertRaises(AccessError):
 +            self.history_obj.with_user(editor).with_context(
 +                default_state="approved"
-+            ).create({"page_id": page.id})
++            ).create([{"page_id": page.id}])
 +        with self.assertRaises(AccessError):
 +            page.write({"history_head": revision.id})
 +        self.assertEqual(revision.state, "to approve")
