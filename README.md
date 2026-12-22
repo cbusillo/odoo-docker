@@ -113,8 +113,12 @@ the expected license.
 The 20.0 images also carry OCA's AGPL-3 `document_page_approval` from the
 [unmerged 20.0 port](https://github.com/OCA/knowledge/pull/669), pinned separately
 by `OCA_KNOWLEDGE_APPROVAL_REV`. Products opt in by installing the addon. On
-installation it marks existing page history approved. When the port merges,
-move the addon into the merged Knowledge module set and remove the separate pin.
+installation it marks existing page history approved. The
+[page approval patch](patches/20.0-document-page-own-approval.patch) adds a
+shortcut for approvers to approve their own pending change from the page after
+saving. Upgrade `document_page_approval` on existing databases to load the
+updated form. When the port merges, move the addon into the merged Knowledge
+module set, remove the separate pin, and retire or rebase the patch.
 
 The 20.0 images also carry OCA's AGPL-3 `web_dark_mode` from
 [OCA/web](https://github.com/OCA/web/tree/20.0/web_dark_mode), pinned by
