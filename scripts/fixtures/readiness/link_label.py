@@ -3,16 +3,14 @@ from urllib.parse import urlencode
 
 from playwright.sync_api import ConsoleMessage, TimeoutError, sync_playwright
 
-TEST_NAME = "renaming a link keeps its SVG icon and screen-reader hint"
-
 
 def is_result(message: ConsoleMessage) -> bool:
     return "Test suite succeeded" in message.text or "Some tests failed" in message.text
 
 
-def main() -> None:
+def run_hoot_test(test_name: str) -> None:
     origin = "http://fixture.invalid:8069"
-    params = urlencode({"headless": "true", "loglevel": 2, "preset": "desktop", "filter": f'"{TEST_NAME}"'})
+    params = urlencode({"headless": "true", "loglevel": 2, "preset": "desktop", "filter": f'"{test_name}"'})
     login_query = urlencode({"redirect": f"/web/tests?{params}"})
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
@@ -33,8 +31,9 @@ def main() -> None:
             raise AssertionError(f"Hoot produced no result at {page.url}\n" + "\n".join(messages)) from error
         assert "Test suite succeeded" in result.value.text, "\n".join(messages)
         assert any("Passed 1 tests (" in message for message in messages), "\n".join(messages)
-        print("Website link rename preserved the SVG icon and screen-reader hint")
+        print(f"Hoot passed: {test_name}")
 
 
 if __name__ == "__main__":
-    main()
+    run_hoot_test("renaming a link keeps its SVG icon and screen-reader hint")
+    run_hoot_test("link popover should hide the url input of a link with a t-attf-href")

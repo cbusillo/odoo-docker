@@ -1,5 +1,5 @@
 diff --git a/addons/html_editor/static/src/main/link/link_plugin.js b/addons/html_editor/static/src/main/link/link_plugin.js
-index 4b3f061..f97fd29 100644
+index e6864d7..689f4a1 100644
 --- a/addons/html_editor/static/src/main/link/link_plugin.js
 +++ b/addons/html_editor/static/src/main/link/link_plugin.js
 @@ -5,7 +5,7 @@ import { findInSelection, callbacksForCursorUpdate } from "@html_editor/utils/se
@@ -11,7 +11,7 @@ index 4b3f061..f97fd29 100644
  import {
      isElement,
      isStylable,
-@@ -735,18 +735,9 @@ export class LinkPlugin extends Plugin {
+@@ -746,18 +746,9 @@ export class LinkPlugin extends Plugin {
              if (this.linkInDocument) {
                  this.applyAttributes(this.linkInDocument, attributes);
                  if (!isImage) {
@@ -34,7 +34,7 @@ index 4b3f061..f97fd29 100644
                      }
                  }
 diff --git a/addons/html_editor/static/src/main/link/link_popover.js b/addons/html_editor/static/src/main/link/link_popover.js
-index 67bd388..11b85b9 100644
+index 4a81e24..17d1723 100644
 --- a/addons/html_editor/static/src/main/link/link_popover.js
 +++ b/addons/html_editor/static/src/main/link/link_popover.js
 @@ -12,7 +12,7 @@ import {
@@ -71,10 +71,10 @@ index 67bd388..11b85b9 100644
 -            showLabel: !linkElement.querySelector(`img, ${ICON_SELECTOR}`),
 +            canReplaceTitle: !!labelTarget,
 +            showLabel: !!labelTarget,
+             showUrl: !linkElement.hasAttribute("t-attf-href"),
              stripDomain: true,
              showAdvancedOptions: false,
-             advancedAttributeOptions,
-@@ -266,7 +265,7 @@ export class LinkPopover extends Component {
+@@ -267,7 +266,7 @@ export class LinkPopover extends Component {
      updateUrlAndLabel() {
          this.state.url = this.props.linkElement.getAttribute("href");
  
@@ -130,10 +130,10 @@ index 3520254..27c8cff 100644
      return text.replace(/\u200B|\uFEFF/g, "");
  }
 diff --git a/addons/html_editor/static/tests/link/popover.test.js b/addons/html_editor/static/tests/link/popover.test.js
-index bdeaf8b..12ec660 100644
+index b66d546..e5d3cf9 100644
 --- a/addons/html_editor/static/tests/link/popover.test.js
 +++ b/addons/html_editor/static/tests/link/popover.test.js
-@@ -298,6 +298,29 @@ describe("popover should edit,copy,remove the link", () => {
+@@ -312,6 +312,29 @@ describe("popover should edit,copy,remove the link", () => {
              '<p>this is a <a href="http://test.com/"><s>linknew[]</s></a></p>'
          );
      });
