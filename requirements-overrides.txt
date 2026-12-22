@@ -4,6 +4,7 @@
 # Odoo catches up so entries can be removed instead of silently downgrading packages.
 cbor2==6.3.0
 cryptography==50.0.2  # Fixes CVE-2026-69247 and CVE-2026-69249.
+docutils==0.23.1  # Fixes CVE-2026-144963.
 idna==3.22  # Fixes CVE-2024-3651 and CVE-2026-45409.
 Jinja2==3.1.6
 libsass==0.23.0 ; python_version >= '3.14'
