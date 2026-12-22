@@ -1,22 +1,22 @@
-From fe5256f980b1dacf68e9c5cd7f1f1ccf98dce327 Mon Sep 17 00:00:00 2001
+From 1721abc5ef0b0bec1c6161e8ab44e77e9415c37c Mon Sep 17 00:00:00 2001
 From: shiny-code-bot <332303085+shiny-code-app[bot]@users.noreply.github.com>
 Date: Tue, 22 Dec 2026 09:23:48 -0500
 Subject: [PATCH] [IMP] document_page_approval: approve your revision from the
  page
 
 ---
- .../models/document_page.py                   | 57 +++++++++++++
- .../models/document_page_history.py           | 47 ++++++++++-
+ .../models/document_page.py                   | 64 ++++++++++++++
+ .../models/document_page_history.py           | 48 +++++++++-
  document_page_approval/readme/USAGE.md        |  6 ++
- .../tests/test_document_page_approval.py      | 84 +++++++++++++++++--
+ .../tests/test_document_page_approval.py      | 88 +++++++++++++++++--
  .../views/document_page_approval.xml          |  9 ++
- 5 files changed, 193 insertions(+), 10 deletions(-)
+ 5 files changed, 206 insertions(+), 9 deletions(-)
 
 diff --git a/document_page_approval/models/document_page.py b/document_page_approval/models/document_page.py
-index 9d4d511..10e4721 100644
+index 9d4d511..a46335e 100644
 --- a/document_page_approval/models/document_page.py
 +++ b/document_page_approval/models/document_page.py
-@@ -2,7 +2,10 @@
+@@ -2,9 +2,14 @@
  # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
  
  
@@ -26,8 +26,12 @@ index 9d4d511..10e4721 100644
 +from odoo.exceptions import AccessError, UserError
  from odoo.tools.safe_eval import safe_eval
  
++from .document_page_history import _APPROVAL_ACTION
++
  
-@@ -64,6 +67,11 @@ class DocumentPage(models.Model):
+ class DocumentPage(models.Model):
+     """Useful to know the state of a document."""
+@@ -64,6 +69,11 @@ class DocumentPage(models.Model):
          string="Has changes pending approval",
      )
  
@@ -39,7 +43,7 @@ index 9d4d511..10e4721 100644
      user_has_drafts = fields.Boolean(
          compute="_compute_user_has_drafts", string="User has drafts?"
      )
-@@ -89,6 +97,7 @@ class DocumentPage(models.Model):
+@@ -89,6 +99,7 @@ class DocumentPage(models.Model):
                  res = res | page.parent_id.approver_group_ids
              page.approver_group_ids = res
  
@@ -47,7 +51,7 @@ index 9d4d511..10e4721 100644
      @api.depends("is_approval_required", "approver_group_ids")
      def _compute_am_i_approver(self):
          """Check if the current user can approve changes to this page."""
-@@ -121,6 +130,51 @@ class DocumentPage(models.Model):
+@@ -121,6 +132,56 @@ class DocumentPage(models.Model):
              )
              rec.has_changes_pending_approval = changes > 0
  
@@ -90,7 +94,12 @@ index 9d4d511..10e4721 100644
 +        return super().create(vals_list)
 +
 +    def write(self, vals: dict) -> bool:
-+        if not self.env.su and {"history_head", "history_ids"}.intersection(vals):
++        if (
++            not self.env.su
++            and self.env.context.get("document_page_approval_action")
++            is not _APPROVAL_ACTION
++            and {"history_head", "history_ids"}.intersection(vals)
++        ):
 +            raise AccessError(
 +                self.env._("Use page content or a change request to update a revision.")
 +            )
@@ -99,7 +108,7 @@ index 9d4d511..10e4721 100644
      def _compute_user_has_drafts(self):
          history = self.env["document.page.history"]
          for rec in self:
-@@ -132,6 +186,9 @@ class DocumentPage(models.Model):
+@@ -132,6 +193,9 @@ class DocumentPage(models.Model):
      def _create_history(self, vals):
          res = super()._create_history(vals)
          res.action_to_approve()
@@ -110,7 +119,7 @@ index 9d4d511..10e4721 100644
  
      def action_changes_pending_approval(self):
 diff --git a/document_page_approval/models/document_page_history.py b/document_page_approval/models/document_page_history.py
-index 01757b4..aa19fea 100644
+index 01757b4..55b4c14 100644
 --- a/document_page_approval/models/document_page_history.py
 +++ b/document_page_approval/models/document_page_history.py
 @@ -2,8 +2,13 @@
@@ -128,7 +137,7 @@ index 01757b4..aa19fea 100644
  
  
  class DocumentPageHistory(models.Model):
-@@ -44,6 +49,42 @@ class DocumentPageHistory(models.Model):
+@@ -44,6 +49,44 @@ class DocumentPageHistory(models.Model):
          for record in self:
              record.display_name = f"[{record.state}] {record.page_id.name}"
  
@@ -151,12 +160,14 @@ index 01757b4..aa19fea 100644
 +                raise AccessError(
 +                    self.env._("Use the approval action to set approval details.")
 +                )
-+            if {"state", "page_id", "content"}.intersection(vals) and self.filtered(
-+                lambda revision: revision.state == "approved"
++            if (
++                "state" in vals
++                and self.filtered(lambda revision: revision.state == "approved")
++            ) or (
++                {"page_id", "content"}.intersection(vals)
++                and self.filtered(lambda revision: revision.state != "draft")
 +            ):
-+                raise AccessError(
-+                    self.env._("Use a change request to replace approved content.")
-+                )
++                raise AccessError(self.env._("Only draft revisions can be edited."))
 +        return super().write(vals)
 +
 +    @api.model
@@ -171,7 +182,7 @@ index 01757b4..aa19fea 100644
      def action_draft(self):
          """Set a change request as draft"""
          for rec in self:
-@@ -102,7 +143,7 @@ class DocumentPageHistory(models.Model):
+@@ -102,7 +145,7 @@ class DocumentPageHistory(models.Model):
                          "Can't approve page in '%(state)s' state.", state=rec.state
                      )
                  )
@@ -180,15 +191,14 @@ index 01757b4..aa19fea 100644
                  groups_str = ", ".join(
                      g.display_name for g in rec.page_id.approver_group_ids
                  )
-@@ -114,7 +155,7 @@ class DocumentPageHistory(models.Model):
+@@ -114,6 +157,7 @@ class DocumentPageHistory(models.Model):
                  )
  
              # Update state
--            rec.write(
-+            rec.with_context(document_page_approval_action=_APPROVAL_ACTION).write(
++            rec = rec.with_context(document_page_approval_action=_APPROVAL_ACTION)
+             rec.write(
                  {
                      "state": "approved",
-                     "approved_date": fields.Datetime.now(),
 diff --git a/document_page_approval/readme/USAGE.md b/document_page_approval/readme/USAGE.md
 index 6c0e11b..33f956a 100644
 --- a/document_page_approval/readme/USAGE.md
@@ -204,10 +214,10 @@ index 6c0e11b..33f956a 100644
 +newer than the currently published revision. Use **Change Requests** to review
 +other proposals.
 diff --git a/document_page_approval/tests/test_document_page_approval.py b/document_page_approval/tests/test_document_page_approval.py
-index 66bbfd1..4f109f6 100644
+index 66bbfd1..bf3e5fb 100644
 --- a/document_page_approval/tests/test_document_page_approval.py
 +++ b/document_page_approval/tests/test_document_page_approval.py
-@@ -105,6 +105,72 @@ class TestDocumentPageApproval(BaseCommon):
+@@ -105,6 +105,76 @@ class TestDocumentPageApproval(BaseCommon):
          chreq.with_user(self.user2).action_approve()
          self.assertEqual(page.content, "<p>New content</p>")
  
@@ -270,6 +280,10 @@ index 66bbfd1..4f109f6 100644
 +        with self.assertRaises(AccessError):
 +            revision.write({"state": "approved"})
 +        with self.assertRaises(AccessError):
++            revision.write({"approved_uid": editor.id})
++        with self.assertRaises(AccessError):
++            revision.write({"content": "<p>Changed after submission</p>"})
++        with self.assertRaises(AccessError):
 +            self.history_obj.with_user(editor).with_context(
 +                default_state="approved"
 +            ).create({"page_id": page.id})
@@ -280,7 +294,7 @@ index 66bbfd1..4f109f6 100644
      def test_change_request_auto_approve(self):
          """Test that a page without approval required auto-approves changes."""
          page = self.page1
-@@ -330,7 +396,7 @@ class TestDocumentPageApproval(BaseCommon):
+@@ -330,7 +400,7 @@ class TestDocumentPageApproval(BaseCommon):
  
      def test_action_to_approve_only_from_draft(self):
          """Ensure only draft requests can be sent for approval"""
@@ -289,7 +303,7 @@ index 66bbfd1..4f109f6 100644
              {
                  "page_id": self.page2.id,
                  "state": "approved",
-@@ -377,11 +443,15 @@ class TestDocumentPageApproval(BaseCommon):
+@@ -377,11 +447,15 @@ class TestDocumentPageApproval(BaseCommon):
              login="history_editor",
              groups="document_page.group_document_editor",
          )
@@ -310,7 +324,7 @@ index 66bbfd1..4f109f6 100644
          )
          own_draft = self.history_obj.with_user(editor).create(
              {"page_id": self.page2.id}
-@@ -409,7 +479,7 @@ class TestDocumentPageApproval(BaseCommon):
+@@ -409,7 +483,7 @@ class TestDocumentPageApproval(BaseCommon):
  
      def test_diff_computation(self):
          """Ensure document diff is calculated properly"""

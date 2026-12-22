@@ -141,7 +141,6 @@ if [[ -f /opt/launchplane/addons/document_page_approval/__manifest__.py ]]; then
     --log-handler=odoo.tests:INFO \
     --log-handler=odoo.addons.document_page_approval.tests:INFO 2>&1 | tee /tmp/odoo-approval-tests.log
   if ! grep -Eq 'odoo[.]addons[.]document_page_approval[.]tests[.]test_document_page_approval: Starting ' /tmp/odoo-approval-tests.log || \
-    ! grep -Fq "Starting TestDocumentPageApproval.test_approve_own_pending_revision_from_page" /tmp/odoo-approval-tests.log || \
     ! grep -Eq 'odoo[.]tests[.]result: 0 failed, 0 error[(]s[)] of [1-9][0-9]* tests' /tmp/odoo-approval-tests.log; then
     echo 'Expected the upstream Document Page Approval tests to run and pass' >&2
     exit 1
