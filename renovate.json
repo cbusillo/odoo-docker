@@ -20,6 +20,7 @@
     },
     {
       "customType": "regex",
+      "description": "Track the listed pins against branch heads. OCA_KNOWLEDGE_APPROVAL_REV is intentionally excluded until OCA/knowledge#669 merges. Then include document_page_approval in OCA_KNOWLEDGE_MODULES and remove its separate pin.",
       "managerFilePatterns": ["/^Dockerfile$/"],
       "matchStrings": [
         "(?m)^ARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS|OCA_SERVER_TOOLS_NAME_SEARCH)_REPOSITORY=(?<packageName>https://github\\.com/(?<depName>[\\w-]+/[\\w-]+)\\.git)\\r?\\nARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS|OCA_SERVER_TOOLS_NAME_SEARCH)_REV=(?<currentDigest>[a-f0-9]{40})\\r?$"
