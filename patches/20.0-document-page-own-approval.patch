@@ -1,0 +1,183 @@
+From 1ccb5d9f4698baa4c9322fb7f7e615270c58f459 Mon Sep 17 00:00:00 2001
+From: shiny-code-bot <332303085+shiny-code-app[bot]@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 10:04:09 -0500
+Subject: [PATCH] [IMP] document_page_approval: approve your revision from the
+ page
+
+---
+ .../models/document_page.py                   | 40 +++++++++++++++++
+ document_page_approval/readme/USAGE.md        |  6 +++
+ .../tests/test_document_page_approval.py      | 43 +++++++++++++++++++
+ .../views/document_page_approval.xml          |  9 ++++
+ 4 files changed, 98 insertions(+)
+
+diff --git a/document_page_approval/models/document_page.py b/document_page_approval/models/document_page.py
+index 9d4d511..53f1f49 100644
+--- a/document_page_approval/models/document_page.py
++++ b/document_page_approval/models/document_page.py
+@@ -3,6 +3,7 @@
+ 
+ 
+ from odoo import api, fields, models
++from odoo.exceptions import UserError
+ from odoo.tools.safe_eval import safe_eval
+ 
+ 
+@@ -64,6 +65,11 @@ class DocumentPage(models.Model):
+         string="Has changes pending approval",
+     )
+ 
++    own_pending_revision_id = fields.Many2one(
++        "document.page.history",
++        compute="_compute_own_pending_revision_id",
++    )
++
+     user_has_drafts = fields.Boolean(
+         compute="_compute_user_has_drafts", string="User has drafts?"
+     )
+@@ -89,6 +95,7 @@ class DocumentPage(models.Model):
+                 res = res | page.parent_id.approver_group_ids
+             page.approver_group_ids = res
+ 
++    @api.depends_context("uid")
+     @api.depends("is_approval_required", "approver_group_ids")
+     def _compute_am_i_approver(self):
+         """Check if the current user can approve changes to this page."""
+@@ -121,6 +128,36 @@ class DocumentPage(models.Model):
+             )
+             rec.has_changes_pending_approval = changes > 0
+ 
++    @api.depends_context("uid")
++    @api.depends("is_approval_required", "approver_group_ids", "history_head")
++    def _compute_own_pending_revision_id(self) -> None:
++        history = self.env["document.page.history"]
++        for page in self:
++            page.own_pending_revision_id = False
++            if not (page._origin and page.is_approval_required and page.am_i_approver):
++                continue
++            page.own_pending_revision_id = history.search(
++                [
++                    ("page_id", "=", page._origin.id),
++                    ("state", "=", "to approve"),
++                    ("create_uid", "=", self.env.uid),
++                    ("write_uid", "=", self.env.uid),
++                    ("id", ">", page.history_head.id or 0),
++                ],
++                order="id desc",
++                limit=1,
++            )
++
++    def action_approve_own_pending_revision(self) -> None:
++        self.ensure_one()
++        self.check_access("read")
++        revision = self.own_pending_revision_id
++        if not revision or revision.id != self.env.context.get(
++            "own_pending_revision_id"
++        ):
++            raise UserError(self.env._("Reload the page before approving this change."))
++        revision.action_approve()
++
+     def _compute_user_has_drafts(self):
+         history = self.env["document.page.history"]
+         for rec in self:
+@@ -132,6 +169,9 @@ class DocumentPage(models.Model):
+     def _create_history(self, vals):
+         res = super()._create_history(vals)
+         res.action_to_approve()
++        self.invalidate_recordset(["own_pending_revision_id"])
++        if self.is_approval_required:
++            self.invalidate_recordset(["content"])
+         return res
+ 
+     def action_changes_pending_approval(self):
+diff --git a/document_page_approval/readme/USAGE.md b/document_page_approval/readme/USAGE.md
+index 6c0e11b..33f956a 100644
+--- a/document_page_approval/readme/USAGE.md
++++ b/document_page_approval/readme/USAGE.md
+@@ -6,3 +6,9 @@ To use this module, you need to:
+     page history to review.
+ 4.  Depending on the review, the page history is approved or not.
+ 5.  Users reading the page see the last approved version.
++
++After saving a change to a page that requires approval, an approver can select
++**Approve my latest change** in the pending approval notice. Save alone submits
++the change for review. The shortcut is for the approver's own pending revision
++newer than the currently published revision. Use **Change Requests** to review
++other proposals.
+diff --git a/document_page_approval/tests/test_document_page_approval.py b/document_page_approval/tests/test_document_page_approval.py
+index 66bbfd1..112de3c 100644
+--- a/document_page_approval/tests/test_document_page_approval.py
++++ b/document_page_approval/tests/test_document_page_approval.py
+@@ -105,6 +105,49 @@ class TestDocumentPageApproval(BaseCommon):
+         chreq.with_user(self.user2).action_approve()
+         self.assertEqual(page.content, "<p>New content</p>")
+ 
++    def test_approve_own_pending_revision_from_page(self) -> None:
++        reader = new_test_user(
++            self.env,
++            login="page_shortcut_reader",
++            groups="document_knowledge.group_document_user",
++        )
++        page = self.page2.with_user(self.user2)
++        original = self.history_obj.search([("page_id", "=", page.id)])
++        original.with_user(self.user2).action_approve()
++        page.write({"content": "<p>My proposed change</p>"})
++        revision = page.own_pending_revision_id
++        self.assertTrue(revision)
++        self.assertEqual(revision.state, "to approve")
++        self.assertEqual(page.with_user(reader).content, original.content)
++        self.assertFalse(page.with_user(reader).own_pending_revision_id)
++        page.with_context(
++            own_pending_revision_id=revision.id
++        ).action_approve_own_pending_revision()
++        self.assertEqual(page.with_user(reader).content, "<p>My proposed change</p>")
++        self.assertEqual(revision.create_uid, self.user2)
++        self.assertEqual(revision.approved_uid, self.user2)
++        self.assertTrue(revision.approved_date)
++        self.assertFalse(page.own_pending_revision_id)
++
++    def test_page_shortcut_rejects_other_authors_and_stale_selection(self) -> None:
++        page = self.page2.with_user(self.user2)
++        other = self.history_obj.search([("page_id", "=", page.id)])
++        self.assertFalse(page.own_pending_revision_id)
++        with self.assertRaises(UserError):
++            page.with_context(
++                own_pending_revision_id=other.id
++            ).action_approve_own_pending_revision()
++        page.write({"content": "<p>First proposal</p>"})
++        first = page.own_pending_revision_id
++        self.assertTrue(first)
++        page.write({"content": "<p>Second proposal</p>"})
++        with self.assertRaises(UserError):
++            page.with_context(
++                own_pending_revision_id=first.id
++            ).action_approve_own_pending_revision()
++        self.assertEqual(first.state, "to approve")
++        self.assertEqual(other.state, "to approve")
++
+     def test_change_request_auto_approve(self):
+         """Test that a page without approval required auto-approves changes."""
+         page = self.page1
+diff --git a/document_page_approval/views/document_page_approval.xml b/document_page_approval/views/document_page_approval.xml
+index c54cdd1..00cb414 100644
+--- a/document_page_approval/views/document_page_approval.xml
++++ b/document_page_approval/views/document_page_approval.xml
+@@ -132,6 +132,15 @@
+                 >
+                     This document has <b
+                 >Changes Pending Approval</b>. You are viewing the last approved content.
++                    <field name="own_pending_revision_id" invisible="1" />
++                    <button
++                        name="action_approve_own_pending_revision"
++                        type="object"
++                        string="Approve my latest change"
++                        class="btn btn-primary d-block mt-2"
++                        context="{'own_pending_revision_id': own_pending_revision_id}"
++                        invisible="not own_pending_revision_id"
++                    />
+                 </div>
+                 <div
+                     class="alert alert-warning oe_edit_only"
+-- 
+2.56.1
+
