@@ -822,7 +822,8 @@ handling and signature placement, including the missing-box fixture.
 The Community 20 image keeps inline SVG icons and visually hidden text when the
 website editor renames a link with one visible label. Links with those
 decorations and no single label can still have their URL edited. The readiness
-smoke runs the native Hoot regression for renaming a link that opens a new tab.
+smoke runs the native Hoot regressions for renaming a decorated link and hiding
+the URL input for a template link.
 [Native patch](patches/20.0-link-label-decoration.patch)
 
 ## Upgrading databases that have Website
