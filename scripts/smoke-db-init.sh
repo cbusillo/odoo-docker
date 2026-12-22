@@ -123,6 +123,29 @@ if [[ -f /opt/launchplane/addons/base_name_search_improved/__manifest__.py ]] &&
   echo 'Expected the upstream Improved Name Search tests to run' >&2
   exit 1
 fi
+if [[ -f /opt/launchplane/addons/document_page_approval/__manifest__.py ]]; then
+  approval_state=\$(PGPASSWORD=\"\${ODOO_DB_PASSWORD}\" psql -h ${postgres_container} -U ${db_user} -d ${db_name} -Atc \
+    \"select state from ir_module_module where name = 'document_page_approval'\")
+  if [[ \"\${approval_state}\" != uninstalled ]]; then
+    echo 'Expected Document Page Approval to stay uninstalled during normal initialization' >&2
+    exit 1
+  fi
+  odoo-bin \
+    -d '${db_name}' \
+    --init document_page_approval \
+    --test-tags /document_page_approval \
+    --without-demo \
+    --http-interface=127.0.0.1 \
+    --stop-after-init \
+    --log-level=warn \
+    --log-handler=odoo.tests:INFO \
+    --log-handler=odoo.addons.document_page_approval.tests:INFO 2>&1 | tee /tmp/odoo-approval-tests.log
+  if ! grep -Eq 'odoo[.]addons[.]document_page_approval[.]tests[.]test_document_page_approval: Starting ' /tmp/odoo-approval-tests.log || \
+    ! grep -Eq 'odoo[.]tests[.]result: 0 failed, 0 error[(]s[)] of [1-9][0-9]* tests' /tmp/odoo-approval-tests.log; then
+    echo 'Expected the upstream Document Page Approval tests to run and pass' >&2
+    exit 1
+  fi
+fi
 if [[ -f /opt/launchplane/addons/auditlog/__manifest__.py ]]; then
   odoo-bin \
     -d '${audit_db_name}' \

@@ -110,6 +110,12 @@ product gets them through the house-standard module in
 `odoo-shared-addons`. The build refuses a module whose manifest does not carry
 the expected license.
 
+The 20.0 images also carry OCA's AGPL-3 `document_page_approval` from the
+[unmerged 20.0 port](https://github.com/OCA/knowledge/pull/669), pinned separately
+by `OCA_KNOWLEDGE_APPROVAL_REV`. Products opt in by installing the addon. On
+installation it marks existing page history approved. When the port merges,
+move the addon into the merged Knowledge module set and remove the separate pin.
+
 The 20.0 images also carry OCA's AGPL-3 `web_dark_mode` from
 [OCA/web](https://github.com/OCA/web/tree/20.0/web_dark_mode), pinned by
 `OCA_WEB_REV`. House Standard installs it to select Odoo's backend light or
@@ -628,7 +634,9 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   the same worker verify committed audit entries after both a rolled-back and
   a committed automation rule change.
   When Helpdesk is packaged, the smoke also installs it and runs its upstream
-  Python tests, including the customer portal tests.
+  Python tests, including the customer portal tests. When Document Page Approval
+  is packaged, the smoke checks that it stays uninstalled during initialization,
+  then installs it alongside Document Page and runs its upstream tests.
 - `scripts/smoke-db-upgrade.sh <baseline-image> <candidate-image>` installs
   Website, every image-owned addon and a base-only fixture addon with the
   baseline image, then upgrades the installed image-owned addons and the
