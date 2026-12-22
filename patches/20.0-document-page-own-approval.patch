@@ -1,19 +1,19 @@
-From 1721abc5ef0b0bec1c6161e8ab44e77e9415c37c Mon Sep 17 00:00:00 2001
+From 67228f658505d45003b7ec505dc5795a6924427e Mon Sep 17 00:00:00 2001
 From: shiny-code-bot <332303085+shiny-code-app[bot]@users.noreply.github.com>
 Date: Tue, 22 Dec 2026 09:23:48 -0500
 Subject: [PATCH] [IMP] document_page_approval: approve your revision from the
  page
 
 ---
- .../models/document_page.py                   | 64 ++++++++++++++
- .../models/document_page_history.py           | 48 +++++++++-
+ .../models/document_page.py                   | 65 ++++++++++++++
+ .../models/document_page_history.py           | 63 +++++++++++--
  document_page_approval/readme/USAGE.md        |  6 ++
- .../tests/test_document_page_approval.py      | 88 +++++++++++++++++--
+ .../tests/test_document_page_approval.py      | 89 +++++++++++++++++--
  .../views/document_page_approval.xml          |  9 ++
- 5 files changed, 206 insertions(+), 9 deletions(-)
+ 5 files changed, 218 insertions(+), 14 deletions(-)
 
 diff --git a/document_page_approval/models/document_page.py b/document_page_approval/models/document_page.py
-index 9d4d511..a46335e 100644
+index 9d4d511..e942263 100644
 --- a/document_page_approval/models/document_page.py
 +++ b/document_page_approval/models/document_page.py
 @@ -2,9 +2,14 @@
@@ -51,7 +51,7 @@ index 9d4d511..a46335e 100644
      @api.depends("is_approval_required", "approver_group_ids")
      def _compute_am_i_approver(self):
          """Check if the current user can approve changes to this page."""
-@@ -121,6 +132,56 @@ class DocumentPage(models.Model):
+@@ -121,6 +132,57 @@ class DocumentPage(models.Model):
              )
              rec.has_changes_pending_approval = changes > 0
  
@@ -68,6 +68,7 @@ index 9d4d511..a46335e 100644
 +                    ("page_id", "=", page._origin.id),
 +                    ("state", "=", "to approve"),
 +                    ("create_uid", "=", self.env.uid),
++                    ("write_uid", "=", self.env.uid),
 +                    ("id", ">", page.history_head.id or 0),
 +                ],
 +                order="id desc",
@@ -108,7 +109,7 @@ index 9d4d511..a46335e 100644
      def _compute_user_has_drafts(self):
          history = self.env["document.page.history"]
          for rec in self:
-@@ -132,6 +193,9 @@ class DocumentPage(models.Model):
+@@ -132,6 +194,9 @@ class DocumentPage(models.Model):
      def _create_history(self, vals):
          res = super()._create_history(vals)
          res.action_to_approve()
@@ -119,7 +120,7 @@ index 9d4d511..a46335e 100644
  
      def action_changes_pending_approval(self):
 diff --git a/document_page_approval/models/document_page_history.py b/document_page_approval/models/document_page_history.py
-index 01757b4..55b4c14 100644
+index 01757b4..eb82b73 100644
 --- a/document_page_approval/models/document_page_history.py
 +++ b/document_page_approval/models/document_page_history.py
 @@ -2,8 +2,13 @@
@@ -133,18 +134,33 @@ index 01757b4..55b4c14 100644
 +from odoo.exceptions import AccessError, UserError, ValidationError
 +
 +_APPROVAL_ACTION = object()
-+_APPROVAL_FIELDS = frozenset({"approved_uid", "approved_date"})
++_APPROVAL_FIELDS = frozenset({"state", "approved_uid", "approved_date"})
  
  
  class DocumentPageHistory(models.Model):
-@@ -44,6 +49,44 @@ class DocumentPageHistory(models.Model):
+@@ -23,11 +28,12 @@ class DocumentPageHistory(models.Model):
+         "Status",
+         default="draft",
+         readonly=True,
++        copy=False,
+     )
+ 
+-    approved_date = fields.Datetime()
++    approved_date = fields.Datetime(copy=False)
+ 
+-    approved_uid = fields.Many2one("res.users", "Approved by")
++    approved_uid = fields.Many2one("res.users", "Approved by", copy=False)
+ 
+     is_approval_required = fields.Boolean(
+         related="page_id.is_approval_required", string="Approval required"
+@@ -44,6 +50,44 @@ class DocumentPageHistory(models.Model):
          for record in self:
              record.display_name = f"[{record.state}] {record.page_id.name}"
  
 +    @api.model_create_multi
 +    def create(self, vals_list: list[dict]) -> Self:
 +        if not self.env.su:
-+            defaults = self.default_get(["state", *_APPROVAL_FIELDS])
++            defaults = self.default_get(list(_APPROVAL_FIELDS))
 +            for vals in vals_list:
 +                self._check_approval_values(defaults | vals)
 +        return super().create(vals_list)
@@ -155,34 +171,52 @@ index 01757b4..55b4c14 100644
 +            and self.env.context.get("document_page_approval_action")
 +            is not _APPROVAL_ACTION
 +        ):
-+            self._check_approval_values(vals)
 +            if _APPROVAL_FIELDS.intersection(vals):
 +                raise AccessError(
-+                    self.env._("Use the approval action to set approval details.")
++                    self.env._("Use the approval actions to change revision status.")
 +                )
-+            if (
-+                "state" in vals
-+                and self.filtered(lambda revision: revision.state == "approved")
-+            ) or (
-+                {"page_id", "content"}.intersection(vals)
-+                and self.filtered(lambda revision: revision.state != "draft")
++            if {"page_id", "content"}.intersection(vals) and self.filtered(
++                lambda revision: revision.state != "draft"
 +            ):
 +                raise AccessError(self.env._("Only draft revisions can be edited."))
 +        return super().write(vals)
 +
 +    @api.model
 +    def _check_approval_values(self, vals: dict) -> None:
-+        if vals.get("state") == "approved" or any(
-+            vals.get(field) for field in _APPROVAL_FIELDS
++        if (
++            vals.get("state") == "approved"
++            or vals.get("approved_uid")
++            or vals.get("approved_date")
 +        ):
 +            raise AccessError(
 +                self.env._("Use the approval action to approve a change request.")
 +            )
 +
++    def _in_approval_action(self) -> Self:
++        return self.with_context(document_page_approval_action=_APPROVAL_ACTION)
++
      def action_draft(self):
          """Set a change request as draft"""
          for rec in self:
-@@ -102,7 +145,7 @@ class DocumentPageHistory(models.Model):
+@@ -56,7 +100,7 @@ class DocumentPageHistory(models.Model):
+                         "Only owners or approvers can reopen Change Requests."
+                     )
+                 )
+-            rec.write({"state": "draft"})
++            rec._in_approval_action().write({"state": "draft"})
+ 
+     def action_to_approve(self):
+         """Set a change request as to approve"""
+@@ -82,7 +126,7 @@ class DocumentPageHistory(models.Model):
+                 )
+             # request approval
+             if rec.is_approval_required:
+-                rec.write({"state": "to approve"})
++                rec._in_approval_action().write({"state": "to approve"})
+                 guids = [g.id for g in rec.page_id.approver_group_ids]
+                 users = self.env["res.users"].search(
+                     [("group_ids", "in", guids), ("group_ids", "in", approver_gid.id)]
+@@ -102,7 +146,7 @@ class DocumentPageHistory(models.Model):
                          "Can't approve page in '%(state)s' state.", state=rec.state
                      )
                  )
@@ -191,14 +225,34 @@ index 01757b4..55b4c14 100644
                  groups_str = ", ".join(
                      g.display_name for g in rec.page_id.approver_group_ids
                  )
-@@ -114,6 +157,7 @@ class DocumentPageHistory(models.Model):
+@@ -114,6 +158,7 @@ class DocumentPageHistory(models.Model):
                  )
  
              # Update state
-+            rec = rec.with_context(document_page_approval_action=_APPROVAL_ACTION)
++            rec = rec._in_approval_action()
              rec.write(
                  {
                      "state": "approved",
+@@ -142,7 +187,10 @@ class DocumentPageHistory(models.Model):
+ 
+     def action_cancel(self):
+         """Set a change request as cancelled."""
+-        self.write({"state": "cancelled"})
++        for rec in self:
++            if rec.state == "approved" or not (rec.am_i_owner or rec.am_i_approver):
++                raise UserError(self.env._("You cannot cancel this change request."))
++        self._in_approval_action().write({"state": "cancelled"})
+         for rec in self:
+             rec.message_post(
+                 subtype_xmlid="mail.mt_comment",
+@@ -158,6 +206,7 @@ class DocumentPageHistory(models.Model):
+         self.action_cancel()
+         self.action_draft()
+ 
++    @api.depends_context("uid")
+     def _compute_am_i_owner(self):
+         """Check if current user is the owner"""
+         for rec in self:
 diff --git a/document_page_approval/readme/USAGE.md b/document_page_approval/readme/USAGE.md
 index 6c0e11b..33f956a 100644
 --- a/document_page_approval/readme/USAGE.md
@@ -214,10 +268,10 @@ index 6c0e11b..33f956a 100644
 +newer than the currently published revision. Use **Change Requests** to review
 +other proposals.
 diff --git a/document_page_approval/tests/test_document_page_approval.py b/document_page_approval/tests/test_document_page_approval.py
-index 66bbfd1..bf3e5fb 100644
+index 66bbfd1..664aa50 100644
 --- a/document_page_approval/tests/test_document_page_approval.py
 +++ b/document_page_approval/tests/test_document_page_approval.py
-@@ -105,6 +105,76 @@ class TestDocumentPageApproval(BaseCommon):
+@@ -105,6 +105,77 @@ class TestDocumentPageApproval(BaseCommon):
          chreq.with_user(self.user2).action_approve()
          self.assertEqual(page.content, "<p>New content</p>")
  
@@ -277,8 +331,9 @@ index 66bbfd1..bf3e5fb 100644
 +        )
 +        self.assertEqual(revision.state, "to approve")
 +        self.assertFalse(page.own_pending_revision_id)
-+        with self.assertRaises(AccessError):
-+            revision.write({"state": "approved"})
++        for state in ("approved", "draft"):
++            with self.assertRaises(AccessError), self.subTest(state=state):
++                revision.write({"state": state})
 +        with self.assertRaises(AccessError):
 +            revision.write({"approved_uid": editor.id})
 +        with self.assertRaises(AccessError):
@@ -294,7 +349,7 @@ index 66bbfd1..bf3e5fb 100644
      def test_change_request_auto_approve(self):
          """Test that a page without approval required auto-approves changes."""
          page = self.page1
-@@ -330,7 +400,7 @@ class TestDocumentPageApproval(BaseCommon):
+@@ -330,7 +401,7 @@ class TestDocumentPageApproval(BaseCommon):
  
      def test_action_to_approve_only_from_draft(self):
          """Ensure only draft requests can be sent for approval"""
@@ -303,7 +358,7 @@ index 66bbfd1..bf3e5fb 100644
              {
                  "page_id": self.page2.id,
                  "state": "approved",
-@@ -377,11 +447,15 @@ class TestDocumentPageApproval(BaseCommon):
+@@ -377,11 +448,15 @@ class TestDocumentPageApproval(BaseCommon):
              login="history_editor",
              groups="document_page.group_document_editor",
          )
@@ -324,7 +379,7 @@ index 66bbfd1..bf3e5fb 100644
          )
          own_draft = self.history_obj.with_user(editor).create(
              {"page_id": self.page2.id}
-@@ -409,7 +483,7 @@ class TestDocumentPageApproval(BaseCommon):
+@@ -409,7 +484,7 @@ class TestDocumentPageApproval(BaseCommon):
  
      def test_diff_computation(self):
          """Ensure document diff is calculated properly"""
