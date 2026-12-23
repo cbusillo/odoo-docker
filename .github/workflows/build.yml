@@ -641,25 +641,25 @@ jobs:
             shift
             printf '::group::%s\nStarted at %s\n' "$name" "$(date -u +%FT%TZ)"
             "$@" || result=$?
-            printf 'Runtime check %s: %ss, exit %s\n::endgroup::\n' "$name" "$((SECONDS - started))" "$result"
+            printf '::endgroup::\nRuntime check %s: %ss, exit %s\n' "$name" "$((SECONDS - started))" "$result"
             return "$result"
           }
 
-          if [[ -n "${UPGRADE_BASELINE}" ]] && ! docker image inspect "${UPGRADE_BASELINE}" >/dev/null 2>&1; then
-            echo "PULLED_UPGRADE_BASELINE=${UPGRADE_BASELINE}" >>"${GITHUB_ENV}"
-          fi
-
           valuation_log="$(mktemp "${RUNNER_TEMP}/valuation.XXXXXX")"
-          trap 'rm -f "$valuation_log"' EXIT
+          trap 'cat "$valuation_log"; rm -f "$valuation_log"' EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
           run_check Valuation bash scripts/smoke-valuation.sh "${VERIFY_IMAGE}" >"$valuation_log" 2>&1 &
           valuation_pid=$!
 
           failed=0
           run_check "Database init" scripts/smoke-db-init.sh "${VERIFY_IMAGE}" || failed=1
+          if [[ -n "${UPGRADE_BASELINE}" ]] && ! docker image inspect "${UPGRADE_BASELINE}" >/dev/null 2>&1; then
+            echo "PULLED_UPGRADE_BASELINE=${UPGRADE_BASELINE}" >>"${GITHUB_ENV}"
+          fi
           run_check "Database upgrade" bash scripts/smoke-db-upgrade.sh "${UPGRADE_BASELINE}" "${VERIFY_IMAGE}" || failed=1
           run_check "Downstream helpers" scripts/test-downstream-helpers.sh "${VERIFY_IMAGE}" || failed=1
           wait "$valuation_pid" || failed=1
-          cat "$valuation_log"
           exit "$failed"
 
       - name: Smoke test database-bound readiness and Chromium
