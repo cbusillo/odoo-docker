@@ -632,31 +632,39 @@ jobs:
       - name: Smoke test verification image
         run: ${{ matrix.smoke_script }} "${VERIFY_IMAGE}" "${ODOO_SERIES}"
 
-      - name: Smoke test database initialization
-        if: matrix.target == 'runtime'
-        run: scripts/smoke-db-init.sh "${VERIFY_IMAGE}"
-
-      - name: Smoke test existing-database upgrade
+      - name: Run the runtime smoke checks
         if: matrix.target == 'runtime'
         run: |
           set -euo pipefail
-          : "${UPGRADE_BASELINE:?Stable runtime digest was not resolved for this series}"
-          if ! docker image inspect "${UPGRADE_BASELINE}" >/dev/null 2>&1; then
+          run_check() {
+            local name="$1" started="$SECONDS" result=0
+            shift
+            printf '::group::%s\nStarted at %s\n' "$name" "$(date -u +%FT%TZ)"
+            "$@" || result=$?
+            printf 'Runtime check %s: %ss, exit %s\n::endgroup::\n' "$name" "$((SECONDS - started))" "$result"
+            return "$result"
+          }
+
+          if [[ -n "${UPGRADE_BASELINE}" ]] && ! docker image inspect "${UPGRADE_BASELINE}" >/dev/null 2>&1; then
             echo "PULLED_UPGRADE_BASELINE=${UPGRADE_BASELINE}" >>"${GITHUB_ENV}"
           fi
-          bash scripts/smoke-db-upgrade.sh "${UPGRADE_BASELINE}" "${VERIFY_IMAGE}"
 
-      - name: Smoke test native valuation checkpoints
-        if: matrix.target == 'runtime'
-        run: bash scripts/smoke-valuation.sh "${VERIFY_IMAGE}"
+          valuation_log="$(mktemp "${RUNNER_TEMP}/valuation.XXXXXX")"
+          trap 'rm -f "$valuation_log"' EXIT
+          run_check Valuation bash scripts/smoke-valuation.sh "${VERIFY_IMAGE}" >"$valuation_log" 2>&1 &
+          valuation_pid=$!
+
+          failed=0
+          run_check "Database init" scripts/smoke-db-init.sh "${VERIFY_IMAGE}" || failed=1
+          run_check "Database upgrade" bash scripts/smoke-db-upgrade.sh "${UPGRADE_BASELINE}" "${VERIFY_IMAGE}" || failed=1
+          run_check "Downstream helpers" scripts/test-downstream-helpers.sh "${VERIFY_IMAGE}" || failed=1
+          wait "$valuation_pid" || failed=1
+          cat "$valuation_log"
+          exit "$failed"
 
       - name: Smoke test database-bound readiness and Chromium
         if: matrix.target == 'runtime-devtools'
         run: bash scripts/smoke-readiness.sh "${VERIFY_IMAGE}" "${VERIFY_IMAGE}"
-
-      - name: Validate downstream helper contract
-        if: matrix.target == 'runtime'
-        run: scripts/test-downstream-helpers.sh "${VERIFY_IMAGE}"
 
       - name: Record local verification build provenance
         if: env.PUBLISHING_RUN == 'false'

@@ -383,6 +383,8 @@ lives in the owning module's `i18n_extra/` directory in the image.
 - Each run resolves the exact Odoo revision and stable runtime digest for every
   declared series. The upgrade smoke uses that stable digest throughout the run.
   Both runtime targets get smoke tests that check the installed Odoo series.
+  The runtime job runs valuation alongside the database and downstream helper
+  checks, with a separate log for each check.
 - Pull-request builds resolve one apt refresh date, exact PostgreSQL package set,
   Python/npm cutoff, scanner image, and Trivy databases for the comparison.
   Exact base and head commits use those same inputs. The merge gate blocks
