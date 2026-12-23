@@ -452,7 +452,7 @@ same verification gate.
 ## CI Cache Policy
 
 - Verify jobs run on the `chris-testing-build` self-hosted lane and reuse a
-  persistent per-runner Buildx builder for single-platform smoke images. The
+  persistent Buildx builder on the host for single-platform smoke images. The
   tracked dependency refresh keeps the apt refresh key and language-package
   cutoff stable for PRs and branch trials. When layers rebuild, the builder
   keeps signed apt indexes and downloaded archives in its cache mounts.
@@ -703,8 +703,7 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   surface. Standard-library virtual environment bootstrapping with bundled
   `pip` is intentionally unavailable; use `uv venv` instead.
 
-Publishing jobs share GitHub's native queued concurrency group through alias
-promotion. Each candidate records the workflow run
+Each candidate records the workflow run
 number in an OCI `io.github.cbusillo.build-run-number` annotation. Promotion
 reads each alias directly from the registry and compares each family
 independently. A newer stable or nightly alias on either target protects the
