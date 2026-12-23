@@ -39,6 +39,9 @@ case "${EXPECTED_ODOO_SERIES}" in
     test -f /opt/launchplane/addons/document_page/__manifest__.py
     test -f /opt/launchplane/addons/document_page_approval/__manifest__.py
     test -f /opt/launchplane/addons/web_dark_mode/__manifest__.py
+    test -f /opt/launchplane/addons/project_key/__manifest__.py
+    test -f /opt/launchplane/addons/project_timeline/__manifest__.py
+    test -f /opt/launchplane/addons/web_timeline/__manifest__.py
     test -f /opt/launchplane/addons/product_sequence/__manifest__.py
     test -f /opt/launchplane/addons/helpdesk_mgmt/__manifest__.py
     test -f /opt/launchplane/addons/auditlog/__manifest__.py
@@ -49,6 +52,9 @@ case "${EXPECTED_ODOO_SERIES}" in
     test ! -e /opt/launchplane/addons/document_page
     test ! -e /opt/launchplane/addons/document_page_approval
     test ! -e /opt/launchplane/addons/web_dark_mode
+    test ! -e /opt/launchplane/addons/project_key
+    test ! -e /opt/launchplane/addons/project_timeline
+    test ! -e /opt/launchplane/addons/web_timeline
     test ! -e /opt/launchplane/addons/product_sequence
     test ! -e /opt/launchplane/addons/helpdesk_mgmt
     test ! -e /opt/launchplane/addons/auditlog

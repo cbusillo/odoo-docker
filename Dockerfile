@@ -48,6 +48,9 @@ ARG OCA_KNOWLEDGE_REPOSITORY=https://github.com/OCA/knowledge.git
 ARG OCA_KNOWLEDGE_REV=01f7804b8ebb2b35baf29e0ee53be3f656c41385
 ARG OCA_KNOWLEDGE_MODULES="document_page document_knowledge"
 ARG OCA_KNOWLEDGE_APPROVAL_REV=27477cc59240daa2e2a0317c8a1685d38562e7a7
+ARG OCA_PROJECT_REPOSITORY=https://github.com/OCA/project.git
+ARG OCA_PROJECT_REV=dc2716d5c9de379314adaf0a0aae7e4848742ac2
+ARG OCA_PROJECT_TIMELINE_REV=91712d7019f4fdb1039fbf72087b310f548b5e7b
 ARG OCA_WEB_REPOSITORY=https://github.com/OCA/web.git
 ARG OCA_WEB_REV=6af727582add72e0e00ea132fa527ccceb63a4bd
 ARG OCA_PRODUCT_ATTRIBUTE_REPOSITORY=https://github.com/OCA/product-attribute.git
@@ -59,7 +62,7 @@ ARG OCA_SERVER_TOOLS_REV=5c998f430dfdb9824e3d032b0cfe58cc914bcf81
 ARG OCA_SERVER_TOOLS_NAME_SEARCH_REPOSITORY=https://github.com/OCA/server-tools.git
 ARG OCA_SERVER_TOOLS_NAME_SEARCH_REV=df4453b322ee6116599fbeb666a7f043144911bd
 WORKDIR /source
-COPY patches/20.0-muk-appsbar-*.patch patches/20.0-auditlog-snapshot.patch patches/20.0-product-sequence-install.patch patches/20.0-document-page-own-approval.patch /patches/
+COPY patches/20.0-muk-appsbar-*.patch patches/20.0-auditlog-snapshot.patch patches/20.0-product-sequence-install.patch patches/20.0-document-page-own-approval.patch patches/20.0-project-key-archived-backfill.patch /patches/
 RUN set -eux; \
     mkdir addons; \
     copy_pinned_modules() { \
@@ -80,7 +83,10 @@ RUN set -eux; \
       copy_pinned_modules "${OCA_KNOWLEDGE_REPOSITORY}" "${OCA_KNOWLEDGE_REV}" AGPL-3 "${OCA_KNOWLEDGE_MODULES}"; \
       copy_pinned_modules "${OCA_KNOWLEDGE_REPOSITORY}" "${OCA_KNOWLEDGE_APPROVAL_REV}" AGPL-3 document_page_approval; \
       git -C addons apply /patches/20.0-document-page-own-approval.patch; \
-      copy_pinned_modules "${OCA_WEB_REPOSITORY}" "${OCA_WEB_REV}" AGPL-3 web_dark_mode; \
+      copy_pinned_modules "${OCA_WEB_REPOSITORY}" "${OCA_WEB_REV}" AGPL-3 "web_dark_mode web_timeline"; \
+      copy_pinned_modules "${OCA_PROJECT_REPOSITORY}" "${OCA_PROJECT_REV}" LGPL-3 project_key; \
+      git -C addons apply /patches/20.0-project-key-archived-backfill.patch; \
+      copy_pinned_modules "${OCA_PROJECT_REPOSITORY}" "${OCA_PROJECT_TIMELINE_REV}" AGPL-3 project_timeline; \
       copy_pinned_modules "${OCA_PRODUCT_ATTRIBUTE_REPOSITORY}" "${OCA_PRODUCT_ATTRIBUTE_REV}" AGPL-3 product_sequence; \
       git -C addons apply /patches/20.0-product-sequence-install.patch; \
       copy_pinned_modules "${OCA_HELPDESK_REPOSITORY}" "${OCA_HELPDESK_REV}" AGPL-3 helpdesk_mgmt; \

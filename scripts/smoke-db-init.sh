@@ -165,7 +165,7 @@ if [[ -f /opt/launchplane/addons/auditlog/__manifest__.py ]]; then
 fi
 " < "${fixture_dir}/auditlog/website.py"
 
-COPYFILE_DISABLE=1 tar -C "${repo_dir}" -cf - scripts/fixtures/product_sequence/first_install.py tests/fixtures/preferences_onchange.py \
+COPYFILE_DISABLE=1 tar -C "${repo_dir}" -cf - scripts/fixtures/product_sequence/first_install.py tests/fixtures/preferences_onchange.py scripts/fixtures/project_key \
 	| docker run --rm -i --network "${network_name}" \
 	-e PGHOST="${postgres_container}" -e PGUSER="${db_user}" -e ODOO_DB_PASSWORD="${db_password}" \
 	--entrypoint /bin/bash "${image_reference}" -ec '
@@ -180,6 +180,13 @@ if grep -Eq "^version_info = \(20," /odoo/odoo/release.py; then
 fi
 if [[ -f /opt/launchplane/addons/product_sequence/__manifest__.py ]]; then
   run_fixture scripts/fixtures/product_sequence/first_install.py
+fi
+if [[ -f /opt/launchplane/addons/project_key/__manifest__.py ]]; then
+  db_name="${db_name}_project"
+  odoo-bin -d "${db_name}" --init project --without-demo --no-http --stop-after-init --log-level=warn
+  run_fixture scripts/fixtures/project_key/before_install.py
+  odoo-bin -d "${db_name}" --init project_key,project_timeline --without-demo --no-http --stop-after-init --log-level=warn
+  run_fixture scripts/fixtures/project_key/after_install.py
 fi
 ' _ "${db_name}"
 
