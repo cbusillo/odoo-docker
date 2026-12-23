@@ -1,0 +1,158 @@
+diff --git a/odoo/tools/pdf/incremental_writer.py b/odoo/tools/pdf/incremental_writer.py
+--- a/odoo/tools/pdf/incremental_writer.py
++++ b/odoo/tools/pdf/incremental_writer.py
+@@ -98,7 +98,7 @@
+         for (obj_id, obj_gen), obj_data in sorted(incremented_objects.items()):
+             xref_entries[obj_id, obj_gen] = output.tell()
+             output.write(f"{obj_id} {obj_gen} obj".encode("latin-1"))
+-            obj_data.write_to_stream(output, None)
++            obj_data.write_to_stream(output)
+             output.write(b"\nendobj\n")
+
+         return xref_entries
+@@ -197,7 +197,7 @@
+             xref_stream_object[NameObject(TK.ENCRYPT)] = pdf_reader.trailer.raw_get(TK.ENCRYPT)
+
+         output.write(f"{xref_stream_obj_id} 0 obj\n".encode("latin-1"))
+-        xref_stream_object.write_to_stream(output, None)
++        xref_stream_object.write_to_stream(output)
+         output.write(b"\nendobj\n")
+
+         output.write(f"startxref\n{xref_start_offset}\n%%EOF\n".encode("latin-1"))
+@@ -263,7 +263,7 @@
+         if TK.ENCRYPT in pdf_reader.trailer:
+             trailer[NameObject(TK.ENCRYPT)] = pdf_reader.trailer.raw_get(TK.ENCRYPT)
+
+-        trailer.write_to_stream(output, None)
++        trailer.write_to_stream(output)
+         output.write(f"\nstartxref\n{xref_start}\n%%EOF\n".encode("latin-1"))
+
+     def _find_last_startxref(self, data):
+diff --git a/odoo/tools/pdf/__init__.py b/odoo/tools/pdf/__init__.py
+--- a/odoo/tools/pdf/__init__.py
++++ b/odoo/tools/pdf/__init__.py
+@@ -477,10 +477,7 @@
+             self._header = header[0]
+         # pypdf writes a binary comment line after the header: check the PDF/A markers instead.
+         self.is_pdfa = self._is_pdfa_document(reader)
+-        # clone_reader_document_root clones reader._ID since 3.2 (py-pdf/pypdf#1520)
+-        if not hasattr(self, '_ID'):
+-            # Look if we have an ID in the incoming stream and use it.
+-            self._set_id(reader.trailer.get('/ID', None))
++        self._set_id(self._read_file_ids())
+
+     @staticmethod
+     def _is_pdfa_document(reader):
+@@ -496,15 +493,25 @@
+         except Exception:  # noqa: BLE001
+             return False
+
+-    def _set_id(self, pdf_id):
+-        if not pdf_id:
+-            return
+-
+-        # property in pypdf
+-        if hasattr(type(self), '_ID'):
+-            self.trailers['/ID'] = pdf_id
+-        else:
+-            self._ID = pdf_id
++    def _read_file_ids(self) -> ArrayObject | None:
++        file_ids = self._reader.trailer.get('/ID')
++        if not isinstance(file_ids, ArrayObject) or len(file_ids) != 2:
++            return None
++
++        identifiers = [entry.get_object() for entry in file_ids]
++        if not all(isinstance(entry, (ByteStringObject, TextStringObject)) and entry for entry in identifiers):
++            return None
++
++        return ArrayObject([ByteStringObject(entry.original_bytes) for entry in identifiers])
++
++    def _set_id(self, pdf_id: ArrayObject | None) -> None:
++        if hasattr(self, '_file_identifiers'):
++            self._file_identifiers = pdf_id or None
++        elif pdf_id:
++            if hasattr(type(self), '_ID'):
++                self.trailers['/ID'] = pdf_id
++            else:
++                self._ID = pdf_id
+
+     def convert_to_pdfa(self):
+         """
+@@ -514,12 +521,10 @@
+         # See https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules#rule-612-1
+         self._header = b"%PDF-1.7"
+
+-        # Add a document ID to the trailer. This is only needed when using encryption with regular PDF, but is required
+-        # when using PDF/A
+-        pdf_id = ByteStringObject(md5(self._reader.stream.getvalue()).digest())
+-        # The first string is based on the content at the time of creating the file, while the second is based on the
+-        # content of the file when it was last updated. When creating a PDF, both are set to the same value.
+-        self._set_id(ArrayObject((pdf_id, pdf_id)))
++        revision_id = ByteStringObject(md5(self._reader.stream.getvalue()).digest())
++        source_ids = self._read_file_ids()
++        permanent_id = source_ids[0] if source_ids else revision_id
++        self._set_id(ArrayObject((permanent_id, revision_id)))
+
+         with file_open('tools/data/files/sRGB2014.icc', mode='rb') as icc_profile:
+             icc_profile_file_data = compress(icc_profile.read())
+diff --git a/odoo/addons/test_base/tests/test_tools/test_pdf.py b/odoo/addons/test_base/tests/test_tools/test_pdf.py
+--- a/odoo/addons/test_base/tests/test_tools/test_pdf.py
++++ b/odoo/addons/test_base/tests/test_tools/test_pdf.py
+@@ -120,8 +120,20 @@
+             self.assertEqual(len(list(r.get_attachments())), count)
+
+     def test_odoo_pdf_file_reader_with_owner_encryption(self):
++        source_writer = pdf.OdooPdfFileWriter()
++        source_writer.clone_reader_document_root(self.minimal_pdf_reader)
++        file_ids = pdf.ArrayObject([
++            pdf.TextStringObject('Original file identifier'),
++            pdf.TextStringObject('Previous revision identifier'),
++        ])
++        source_writer._set_id(file_ids)
++        source_stream = io.BytesIO()
++        source_writer.write(source_stream)
++        source_reader = pdf.OdooPdfFileReader(io.BytesIO(source_stream.getvalue()))
++        self.assertIsInstance(source_reader.trailer['/ID'][0], pdf.TextStringObject)
++
+         pdf_writer = pdf.OdooPdfFileWriter()
+-        pdf_writer.clone_reader_document_root(self.minimal_pdf_reader)
++        pdf_writer.clone_reader_document_root(source_reader)
+
+         pdf_writer.add_attachment('test_attachment.txt', b'My awesome attachment')
+         pdf_writer.add_attachment('another_attachment.txt', b'My awesome OTHER attachment')
+@@ -308,19 +320,32 @@
+             reader = pdf.OdooPdfFileReader(io.BytesIO(out.getvalue()), strict=False)
+             cloned_writer = pdf.OdooPdfFileWriter()
+             cloned_writer.clone_reader_document_root(reader)
+-            return cloned_writer
++            return reader, cloned_writer
+
+         split_writer = pdf.PdfFileWriter()
+         split_writer.add_page(self.minimal_pdf_reader.pages[0])
+-        cloned_writer = roundtrip(split_writer)
++        _, cloned_writer = roundtrip(split_writer)
+         self.assertFalse(cloned_writer.is_pdfa)
+
+         cloned_writer.convert_to_pdfa()
+         cloned_writer.add_file_metadata(b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+                                         b'<rdf:Description xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><pdfaid:part>3</pdfaid:part>'
+                                         b'<pdfaid:conformance>B</pdfaid:conformance></rdf:Description></rdf:RDF></x:xmpmeta>')
+-        pdfa_writer = roundtrip(cloned_writer)
++        pdfa_reader, pdfa_writer = roundtrip(cloned_writer)
+         self.assertTrue(pdfa_writer.is_pdfa)
++        identifiers = pdfa_reader.trailer['/ID']
++        self.assertIsInstance(identifiers, pdf.ArrayObject)
++        self.assertEqual(len(identifiers), 2)
++        for identifier in identifiers:
++            self.assertIsInstance(identifier, (pdf.ByteStringObject, pdf.TextStringObject))
++            self.assertTrue(identifier)
++
++        rewritten_reader, _ = roundtrip(pdfa_writer)
++        self.assertEqual(rewritten_reader.trailer['/ID'][0], identifiers[0])
++
++        pdfa_writer.convert_to_pdfa()
++        converted_reader, _ = roundtrip(pdfa_writer)
++        self.assertEqual(converted_reader.trailer['/ID'][0], identifiers[0])
+
+
+ @tagged('at_install', '-post_install')  # LEGACY at_install
