@@ -470,6 +470,17 @@ class VerificationHealthTest(unittest.TestCase):
         self.assertNotEqual(self.run_script(self.step("verify", "candidate_absolute")).returncode, 0)
 
 
+    def test_invalid_scanner_fails_before_resolving_packages(self) -> None:
+        for key in ("FAKE_BASE_IMAGE", "TRIVY_IMAGE"):
+            with self.subTest(scanner=key):
+                original = self.environment[key]
+                self.environment[key] = "not-an-immutable-scanner"
+                result = self.run_script(self.step("resolve_inputs", "inputs"))
+                self.environment[key] = original
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(Path(self.environment["FAKE_DOCKER_TRACE"]).exists())
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--fake-tool"]:
         raise SystemExit(fake_tool(sys.argv[2], sys.argv[3:]))
