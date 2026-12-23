@@ -380,9 +380,9 @@ lives in the owning module's `i18n_extra/` directory in the image.
 
 ## CI Release Model
 
-- Every run builds test images first and executes smoke checks.
-  Each declared series resolves its own exact Odoo revision and verifies both
-  runtime targets. Smoke tests check the actual installed Odoo series.
+- Each run resolves the exact Odoo revision and stable runtime digest for every
+  declared series. The upgrade smoke uses that stable digest throughout the run.
+  Both runtime targets get smoke tests that check the installed Odoo series.
 - Pull-request builds resolve one apt refresh date, exact PostgreSQL package set,
   Python/npm cutoff, scanner image, and Trivy databases for the comparison.
   Exact base and head commits use those same inputs. The merge gate blocks
@@ -392,24 +392,18 @@ lives in the owning module's `i18n_extra/` directory in the image.
   the head. The comparison uses the base copies of that tooling. Otherwise,
   verification retains the stricter candidate absolute gate, using base scanner
   tooling and its pinned scanner image when available.
-- Default-branch, scheduled, and dispatch runs retain absolute high/critical
-  health. Every same-repository PR retains both base-tooling comparison/fallback
-  checks and candidate-tooling absolute health before merge, including source
-  heads eligible for single-entry train reuse. They build each target
-  once; matching tooling reuses the scan, while differing tooling scans that
-  same image with its separately bound scanner profile and database. Both
-  evaluations must pass. Each image is pushed as an annotated OCI index under a unique
-  `<alias-prefix>candidate-<run>-<repository-sha>-*` tag. The workflow binds the
-  exact registry index digest to its sole `linux/amd64` image and calls the
+- Same-repository PRs build their test images locally with read-only workflow
+  permissions. They retain both base-tooling comparison or fallback checks and
+  candidate-tooling absolute health before merge. When the tooling differs, CI
+  scans the same image with the separately bound candidate scanner profile.
+- Main, scheduled, and dispatch runs build each target once. The publisher
+  pushes an annotated OCI index under a run-scoped `candidate-*` tag. The
+  read-only verification job runs the full smoke suite and the
   [shared publishing scan](https://github.com/cbusillo/.github/tree/main/actions/scan-image)
-  on that manifest digest. The action reuses the verified Trivy vulnerability
-  and Java databases and fails on fixable high or critical findings. Published evidence
-  includes the raw report, normalized snapshot, and configuration used by
-  the shared scan.
-  The amd64 image also runs its runtime or devtools smoke script. Both targets
-  must pass before either starts promotion. Stable, nightly, source `sha-*`,
-  and validated `build-*` aliases are then verified against the scanned index digest. Interrupted
-  registry updates can still leave a mixed pair; tag updates are not atomic.
+  on the exact amd64 child from that index. The shared scan uses the resolved
+  Trivy vulnerability and Java databases and blocks fixable high or critical
+  findings. Published evidence includes the raw report, normalized snapshot,
+  and scan configuration. Promotion adds aliases to the checked indexes.
 - `schedule` (weekly) promotes `nightly-*`, `sha-*`, and `build-*` tags.
 - `push` to `main` promotes each series' stable, source and build tags.
 - Manual `workflow_dispatch` runs on `main` promote `sha-*` and `build-*` tags,
@@ -430,12 +424,12 @@ lives in the owning module's `i18n_extra/` directory in the image.
   reporting `image-verification` without publishing or a second train-push
   build. This repository uses merge commits without CODEOWNERS assignments;
   restore a candidate-push route before adopting a mode that omits the batch PR.
-- Each publisher first requires both targets' successful verification provenance
-  for its exact series, Odoo revision, repository commit, run and resolved inputs.
-  A failure in one series cannot publish an unchecked target or prevent the
-  other qualified pair from progressing. Published evidence uploads precede
-  the digest records that permit alias promotion. Index and platform annotations
-  bind the series and Odoo revision; promotion checks them and alias readback.
+- Each series needs both targets' checked digest records before either target
+  gets a stable, nightly, source `sha-*`, or validated `build-*` alias. Failed
+  candidates can keep their `candidate-*` tags under normal retention. A failure
+  in one series leaves other qualified pairs eligible. Promotion checks the
+  run, series, and Odoo revision annotations and reads back the aliases. Tag
+  updates can still be interrupted between targets.
 - Base-image publication does not deploy tenants or accept a production release.
   Older series tags remain available for migration and rollback.
 - `pull_request` runs verify-only (no image publishing) and reports one stable
@@ -451,8 +445,8 @@ same verification gate.
 
 ## CI Cache Policy
 
-- Verify jobs run on the `chris-testing-build` self-hosted lane and reuse a
-  persistent Buildx builder on the host for single-platform smoke images. The
+- Verify jobs run on the `chris-testing-build` self-hosted lane. Local PR
+  builds reuse the persistent Buildx builder on the host. The
   tracked dependency refresh keeps the apt refresh key and language-package
   cutoff stable for PRs and branch trials. When layers rebuild, the builder
   keeps signed apt indexes and downloaded archives in its cache mounts.
@@ -469,7 +463,7 @@ same verification gate.
   target, and a separate promotion job still requires both checked digests.
   Publishers share the host's persistent Buildx builder and use separate
   Docker registry logins. The GHCR registry cache is the portable fallback.
-- After each run, the verify and publish jobs each prune builder cache older
+- After local verification builds and publishing builds, jobs prune builder cache older
   than 7 days while their builder holds more than 60 GB, so local BuildKit
   state stays warm without growing forever.
 
@@ -548,10 +542,8 @@ exact manifest-list digest, platform child digests, and snapshot hashes.
 Each published image contains its installed Debian package inventory at
 `/opt/launchplane/ubuntu-packages.tsv` with package, architecture and exact
 version columns. CI exports the file for each platform alongside its
-digest-bound publication evidence. If the live archive changes the installed
-Ubuntu package set after verification, the published amd64 digest runs the
-full verification smokes before promotion. A published digest identifies the exact
-artifact even as the regular archive continues to update.
+digest-bound publication evidence. The checks and promotion use the same
+candidate image even as the regular archive continues to update.
 
 Published image indexes and manifests also carry the image repository and exact
 producer commit in OCI source/revision annotations. Unlike config labels, these
@@ -711,9 +703,8 @@ whole pair; unrelated families do not suppress one another. Both eligible
 mappings are planned before writes and verified afterward. A failed-jobs
 retry can repair a partial pair using the already checked candidates from
 successful jobs, including candidates from different attempts of the same run.
-The source resolver fixes the nightly date for both legs and failed-job retries.
-Local verification, publication and proof-download outputs are isolated by run
-and attempt; artifact names remain stable so failed-job retries can reuse
+The source resolver fixes the nightly date and upgrade baseline for failed-job retries.
+Local verification and registry evidence paths are isolated by run and attempt; artifact names remain stable so failed-job retries can reuse
 successful jobs from earlier attempts of the same run.
 Floating and dated nightly aliases have independent pairs. Equal run numbers are
 repairs, not supersession. Unique build aliases are independent of shared source
