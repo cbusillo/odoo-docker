@@ -79,10 +79,10 @@ jobs:
               exit 1
             fi
             revisions="$(jq -cn --argjson revisions "${revisions}" --arg series "${series}" --arg revision "${source_revision}" '$revisions + {($series): $revision}')"
-            baseline_digest="$(docker buildx imagetools inspect "${image_root}:${series}-runtime" --format '{{.Manifest.Digest}}')"
-            if [[ ! "${baseline_digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-              echo "Failed to resolve the stable runtime digest for ${series}" >&2
-              exit 1
+            if ! baseline_digest="$(docker buildx imagetools inspect "${image_root}:${series}-runtime" --format '{{.Manifest.Digest}}')" \
+              || [[ ! "${baseline_digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::warning::Unable to pin the stable runtime for ${series}; its upgrade smoke will fail"
+              continue
             fi
             upgrade_baselines="$(jq -cn --argjson baselines "${upgrade_baselines}" --arg series "${series}" --arg image "${image_root}@${baseline_digest}" '$baselines + {($series): $image}')"
           done < <(jq -r '.[].series' <<<"${variants}")
@@ -251,7 +251,6 @@ jobs:
             --arg postgresql_client_version "${postgresql_client_version}" \
             --arg postgresql_libpq_version "${postgresql_libpq_version}" \
             --argjson variants '${{ needs.resolve_source.outputs.variants }}' \
-            --argjson upgrade_baselines '${{ needs.resolve_source.outputs.upgrade_baselines }}' \
             --arg resolver_cutoff "${resolver_cutoff}" \
             --arg trivy_db_sha256 "${trivy_db_sha256}" \
             --arg trivy_java_db_sha256 "${trivy_java_db_sha256}" \
@@ -268,7 +267,6 @@ jobs:
               },
               python_versions: ($variants | map({key: .series, value: .python_version}) | from_entries),
               resolver_cutoff: $resolver_cutoff,
-              upgrade_baselines: $upgrade_baselines,
               scanner: {
                 image: $trivy_image,
                 version: $trivy_version,
@@ -370,7 +368,7 @@ jobs:
       ODOO_SOURCE_REV: ${{ fromJSON(needs.resolve_source.outputs.odoo_source_revs)[matrix.variant.series] }}
       DOCKER_DEFAULT_PLATFORM: linux/amd64
       PUBLISHING_RUN: ${{ github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/heads/launchplane/train/') }}
-      UPGRADE_BASELINE: ${{ fromJSON(needs.resolve_source.outputs.upgrade_baselines)[matrix.variant.series] }}
+      UPGRADE_BASELINE: ${{ fromJSON(needs.resolve_source.outputs.upgrade_baselines)[matrix.variant.series] || '' }}
       VERIFY_IMAGE: odoo-docker:verify-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.variant.series }}-${{ matrix.suffix }}
       VARIANT_KEY: ${{ matrix.variant.series }}-${{ matrix.suffix }}
     steps:
@@ -594,12 +592,15 @@ jobs:
         if: env.PUBLISHING_RUN == 'true'
         env:
           EVIDENCE_ROOT: ${{ runner.temp }}/published-evidence/${{ github.run_id }}-${{ github.run_attempt }}/${{ env.VARIANT_KEY }}
+          TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
           manifest="${EVIDENCE_ROOT}/manifest.json"
           digest="sha256:$(sha256sum "${manifest}" | awk '{print $1}')"
-          child_digest="$(jq -er --arg number "${GITHUB_RUN_NUMBER}" --arg revision "${GITHUB_SHA}" --arg series "${ODOO_SERIES}" --arg odoo_revision "${ODOO_SOURCE_REV}" '
+          child_digest="$(jq -er --arg number "${GITHUB_RUN_NUMBER}" --arg repository "${GITHUB_REPOSITORY}" --arg revision "${GITHUB_SHA}" --arg series "${ODOO_SERIES}" --arg odoo_revision "${ODOO_SOURCE_REV}" --arg target "${TARGET}" '
             select(.annotations["io.github.cbusillo.build-run-number"] == $number
+              and .annotations["io.github.cbusillo.image-target"] == $target
+              and .annotations["org.opencontainers.image.source"] == ("https://github.com/" + $repository)
               and .annotations["org.opencontainers.image.revision"] == $revision
               and .annotations["io.github.cbusillo.odoo-series"] == $series
               and .annotations["io.github.cbusillo.odoo-source-revision"] == $odoo_revision)
@@ -628,7 +629,13 @@ jobs:
 
       - name: Smoke test existing-database upgrade
         if: matrix.target == 'runtime'
-        run: bash scripts/smoke-db-upgrade.sh "${UPGRADE_BASELINE}" "${VERIFY_IMAGE}"
+        run: |
+          set -euo pipefail
+          : "${UPGRADE_BASELINE:?Stable runtime digest was not resolved for this series}"
+          if ! docker image inspect "${UPGRADE_BASELINE}" >/dev/null 2>&1; then
+            echo "PULLED_UPGRADE_BASELINE=${UPGRADE_BASELINE}" >>"${GITHUB_ENV}"
+          fi
+          bash scripts/smoke-db-upgrade.sh "${UPGRADE_BASELINE}" "${VERIFY_IMAGE}"
 
       - name: Smoke test native valuation checkpoints
         if: matrix.target == 'runtime'
@@ -744,6 +751,7 @@ jobs:
             --output "${RUNNER_TEMP}/dependency-health-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ env.VARIANT_KEY }}/comparison.json"
 
       - name: Preserve absolute gate without trusted comparison parity
+        id: trusted_absolute
         if: env.PUBLISHING_RUN == 'false' && steps.baseline_build.outcome != 'success'
         env:
           BASELINE_ROOT: ${{ runner.temp }}/odoo-docker-baseline-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
@@ -759,6 +767,7 @@ jobs:
             --output "${HEALTH_ROOT}/absolute.json"
 
       - name: Enforce candidate-tooling absolute health before merge
+        id: candidate_absolute
         if: github.event_name == 'pull_request'
         env:
           SCANNER_PARITY: ${{ steps.resolver_parity.outputs.scanner_parity || 'false' }}
@@ -773,9 +782,6 @@ jobs:
           HEALTH_ROOT: ${{ runner.temp }}/dependency-health-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${BASELINE_COMMIT}" ]; then
-            exit 0
-          fi
           evidence_root="${HEALTH_ROOT}/candidate-tooling"
           mkdir -p "${evidence_root}"
           if [ "${SCANNER_PARITY}" = "true" ]; then
@@ -840,6 +846,7 @@ jobs:
           report-path: ${{ steps.published.outputs.evidence_root }}/amd64/trivy.json
 
       - name: Enforce published dependency health and record evidence
+        id: published_absolute
         if: env.PUBLISHING_RUN == 'true'
         env:
           DEPENDENCY_HEALTH_REPOSITORY: ${{ github.repository }}
@@ -856,13 +863,26 @@ jobs:
           platform_root="${EVIDENCE_ROOT}/amd64"
           test -s "${platform_root}/trivy.json"
           mkdir -p "${HEALTH_ROOT}"
-          jq --argjson scanner "${SCAN_CONFIGURATION}" '
-            if .scanner == $scanner then . else error("Published scanner configuration differs from verified inputs") end
-          ' "${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json" >"${platform_root}/scan-configuration.json"
+          jq -e '.scanner' "${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json" \
+            >"${platform_root}/scan-configuration.json"
           SCAN_CONFIGURATION_SHA256="$(sha256sum "${platform_root}/scan-configuration.json" | awk '{print $1}')"
-          TRIVY_VERSION="$(jq -er '.version' <<<"${SCAN_CONFIGURATION}")"
-          TRIVY_DB_SHA256="$(jq -er '.databases_sha256' <<<"${SCAN_CONFIGURATION}")"
+          TRIVY_VERSION="$(jq -er '.version' "${platform_root}/scan-configuration.json")"
+          TRIVY_DB_SHA256="$(jq -er '.databases_sha256' "${platform_root}/scan-configuration.json")"
           export SCAN_CONFIGURATION_SHA256 TRIVY_VERSION TRIVY_DB_SHA256
+
+          scripts/scan-image-dependencies.sh \
+            "${VERIFY_IMAGE}" \
+            "${GITHUB_SHA}" \
+            "" \
+            "${VERIFY_IMAGE}#linux/amd64" \
+            report \
+            "${platform_root}"
+          python3 scripts/image-dependency-health.py absolute \
+            --snapshot "${platform_root}/snapshot.json" \
+            --output "${HEALTH_ROOT}/absolute.json"
+          test "${SCAN_OUTCOME}" = success
+          jq -e --argjson actual "${SCAN_CONFIGURATION}" '. == $actual' \
+            "${platform_root}/scan-configuration.json" >/dev/null
 
           jq -cn \
             --slurpfile inputs "${RUNNER_TEMP}/dependency-health-inputs/comparison-inputs.json" \
@@ -884,13 +904,6 @@ jobs:
               resolved_inputs: $inputs[0]
             }' >"${EVIDENCE_ROOT}/build-provenance.json"
 
-          scripts/scan-image-dependencies.sh \
-            "${VERIFY_IMAGE}" \
-            "${GITHUB_SHA}" \
-            "" \
-            "${VERIFY_IMAGE}#linux/amd64" \
-            report \
-            "${platform_root}"
           docker buildx imagetools inspect --raw "${VERIFY_IMAGE}" > "${platform_root}/manifest.json"
           jq -e --arg source "https://github.com/${GITHUB_REPOSITORY}" --arg revision "${GITHUB_SHA}" --arg series "${ODOO_SERIES}" --arg odoo_revision "${ODOO_SOURCE_REV}" '
             .annotations["org.opencontainers.image.source"] == $source
@@ -901,11 +914,6 @@ jobs:
           docker run --rm --platform linux/amd64 --entrypoint cat "${VERIFY_IMAGE}" \
             /opt/launchplane/ubuntu-packages.tsv > "${platform_root}/ubuntu-packages.tsv"
           test -s "${platform_root}/ubuntu-packages.tsv"
-          python3 scripts/image-dependency-health.py absolute \
-            --snapshot "${platform_root}/snapshot.json" \
-            --output "${HEALTH_ROOT}/absolute.json"
-          test "${SCAN_OUTCOME}" = success
-
           python3 scripts/image-dependency-health.py artifact-evidence \
             --repository "${GITHUB_REPOSITORY}" \
             --image "${IMAGE_ROOT}" \
@@ -943,6 +951,15 @@ jobs:
           path: ${{ steps.published.outputs.evidence_root }}
           if-no-files-found: error
 
+      - name: Keep the failed candidate's verification evidence
+        if: failure() && steps.published.outcome == 'success'
+        env:
+          EVIDENCE_ROOT: ${{ steps.published.outputs.evidence_root }}
+          HEALTH_ROOT: ${{ runner.temp }}/dependency-health-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.VARIANT_KEY }}
+        run: |
+          mkdir -p "${HEALTH_ROOT}/published"
+          cp -a "${EVIDENCE_ROOT}/." "${HEALTH_ROOT}/published/"
+
       - name: Request a dependency refresh for a fixable blocking finding
         id: dependency_refresh_request
         if: failure() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
@@ -974,6 +991,9 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf "${BASELINE_ROOT}"
+          if [ -n "${PULLED_UPGRADE_BASELINE:-}" ]; then
+            docker image rm "${PULLED_UPGRADE_BASELINE}" || true
+          fi
           if [ "${PUBLISHING_RUN}" = true ]; then
             if [ -n "${PULLED_IMAGE:-}" ]; then
               docker image rm "${PULLED_IMAGE}" || true
@@ -1142,10 +1162,11 @@ jobs:
             type=registry,ref=ghcr.io/${{ github.repository }}:buildcache-${{ matrix.variant.alias_prefix }}${{ matrix.suffix }}
           cache-to: ${{ steps.tags.outputs.cache_export }}
           outputs: type=image,oci-mediatypes=true
-          annotations: |
+          annotations: &candidate_annotations |
             index,manifest:io.github.cbusillo.odoo-series=${{ matrix.variant.series }}
             index,manifest:io.github.cbusillo.odoo-source-revision=${{ env.ODOO_SOURCE_REV }}
             index,manifest:io.github.cbusillo.build-run-number=${{ github.run_number }}
+            index,manifest:io.github.cbusillo.image-target=${{ matrix.target }}
             index,manifest:org.opencontainers.image.source=https://github.com/${{ github.repository }}
             index,manifest:org.opencontainers.image.revision=${{ github.sha }}
           provenance: false
@@ -1186,12 +1207,7 @@ jobs:
           tags: ${{ steps.tags.outputs.candidate }}
           cache-to: ${{ steps.tags.outputs.cache_export }}
           outputs: type=image,oci-mediatypes=true
-          annotations: |
-            index,manifest:io.github.cbusillo.odoo-series=${{ matrix.variant.series }}
-            index,manifest:io.github.cbusillo.odoo-source-revision=${{ env.ODOO_SOURCE_REV }}
-            index,manifest:io.github.cbusillo.build-run-number=${{ github.run_number }}
-            index,manifest:org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            index,manifest:org.opencontainers.image.revision=${{ github.sha }}
+          annotations: *candidate_annotations
           provenance: false
           sbom: false
           build-args: *published_build_args
@@ -1220,12 +1236,7 @@ jobs:
           cache-from: |
             type=registry,ref=ghcr.io/${{ github.repository }}:buildcache-${{ matrix.variant.alias_prefix }}${{ matrix.suffix }}
           outputs: type=image,oci-mediatypes=true
-          annotations: |
-            index,manifest:io.github.cbusillo.odoo-series=${{ matrix.variant.series }}
-            index,manifest:io.github.cbusillo.odoo-source-revision=${{ env.ODOO_SOURCE_REV }}
-            index,manifest:io.github.cbusillo.build-run-number=${{ github.run_number }}
-            index,manifest:org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            index,manifest:org.opencontainers.image.revision=${{ github.sha }}
+          annotations: *candidate_annotations
           provenance: false
           sbom: false
           build-args: *published_build_args
@@ -1267,13 +1278,6 @@ jobs:
           docker buildx imagetools inspect --raw "${CANDIDATE_IMAGE}" \
             >"${evidence_root}/manifest.json"
           registry_digest="sha256:$(sha256sum "${evidence_root}/manifest.json" | awk '{print $1}')"
-          jq -e --arg source "https://github.com/${GITHUB_REPOSITORY}" --arg revision "${GITHUB_SHA}" --arg series "${ODOO_SERIES}" --arg odoo_revision "${ODOO_SOURCE_REV}" '
-            .annotations["org.opencontainers.image.source"] == $source
-            and .annotations["org.opencontainers.image.revision"] == $revision
-            and .annotations["io.github.cbusillo.odoo-series"] == $series
-            and .annotations["io.github.cbusillo.odoo-source-revision"] == $odoo_revision
-          ' "${evidence_root}/manifest.json" >/dev/null
-
           if [ "${registry_digest}" != "${image_digest}" ]; then
             echo "Registry digest ${registry_digest} does not match Buildx digest ${image_digest}" >&2
             exit 1

@@ -3,7 +3,6 @@ import importlib.util
 import json
 import os
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -340,71 +339,29 @@ class VersionedPromotionTest(unittest.TestCase):
                     promotion.read_variants(path)
 
 
-class VerificationPairTest(unittest.TestCase):
+class PublicationTagsTest(unittest.TestCase):
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         workflow = yaml.safe_load((HELPER_PATH.parents[1] / ".github/workflows/build.yml").read_text())
-        self.run_id = "123"
-        self.attempt = "1"
-        self.upload_path = next(
-            step["with"]["path"]
-            for step in workflow["jobs"]["verify"]["steps"]
-            if step.get("name") == "Upload verification dependency evidence"
-        )
-        self.download_path = next(
-            step["with"]["path"]
-            for step in workflow["jobs"]["publish"]["steps"]
-            if step.get("name") == "Download both verification proofs for this series"
-        )
-        self.steps = {
-            identifier: next(step["run"] for step in workflow["jobs"][job]["steps"] if step.get("id") == identifier)
-            for identifier, job in (("verification_pass", "verify"), ("verified_pair", "publish"), ("tags", "publish"))
-        }
-        inputs = self.root / "dependency-health-inputs"
-        inputs.mkdir()
-        self.inputs = inputs / "comparison-inputs.json"
-        self.inputs.write_text(json.dumps({"scanner": {"image": "fixture", "database": "pinned"}, "cutoff": "fixture"}))
-        self.configuration = hashlib.sha256(self.inputs.read_bytes()).hexdigest()
-        self.commit = "c" * 40
+        self.tag_step = next(step["run"] for step in workflow["jobs"]["publish"]["steps"] if step.get("id") == "tags")
         self.event = "workflow_dispatch"
         self.ref = "refs/heads/work/trial"
         self.publish_stable = "false"
 
-    def render(self, value: str, variant: promotion.ImageVariant, suffix: str) -> str:
-        target = "runtime-devtools" if suffix == "devtools" else suffix
-        key = f"{variant.series}-{suffix}"
-        bindings = {
-            "env.VARIANT_KEY": key,
-            "github.event.pull_request.head.sha || github.sha": self.commit,
-            "matrix.target": target,
-            "matrix.suffix": suffix,
-            "needs.resolve_inputs.outputs.scan_configuration_sha256": self.configuration,
-            "runner.temp": str(self.root),
-            "github.run_id": self.run_id,
-            "github.run_attempt": self.attempt,
-        }
-        for name, binding in bindings.items():
-            value = value.replace("${{ " + name + " }}", binding)
-        if "${{" in value:
-            raise ValueError(f"Unresolved workflow expression: {value}")
-        return value
-
-    def run_step(self, identifier: str, variant: promotion.ImageVariant, suffix: str) -> subprocess.CompletedProcess[str]:
-        script = self.render(self.steps[identifier], variant, suffix)
+    def run_tag_step(self, variant: promotion.ImageVariant, suffix: str) -> subprocess.CompletedProcess[str]:
+        script = self.tag_step.replace("${{ matrix.suffix }}", suffix)
         output = self.root / f"output-{suffix}"
         output.unlink(missing_ok=True)
         return subprocess.run(
             ["bash", "-euo", "pipefail", "-c", script],
             env={
                 "PATH": os.environ["PATH"],
-                "RUNNER_TEMP": str(self.root),
                 "ODOO_SERIES": variant.series,
                 "ODOO_SOURCE_REV": SOURCE_REVISION,
-                "GITHUB_SHA": self.commit,
-                "GITHUB_RUN_ID": self.run_id,
-                "GITHUB_RUN_ATTEMPT": self.attempt,
+                "GITHUB_SHA": "c" * 40,
+                "GITHUB_RUN_ID": "123",
                 "GITHUB_REPOSITORY": "example/images",
                 "GITHUB_OUTPUT": str(output),
                 "GITHUB_EVENT_NAME": self.event,
@@ -431,7 +388,7 @@ class VerificationPairTest(unittest.TestCase):
                     self.event, self.ref, self.publish_stable = event, ref, stable
                     registry = Registry()
                     for suffix in promotion.TARGETS:
-                        result = self.run_step("tags", variant, suffix)
+                        result = self.run_tag_step(variant, suffix)
                         self.assertEqual(result.returncode, 0, result.stderr)
                         output = (self.root / f"output-{suffix}").read_text()
                         cache_export = next(
@@ -453,67 +410,73 @@ class VerificationPairTest(unittest.TestCase):
                         delivered = promotion.promote("example/images", self.root, 20, variant, SOURCE_REVISION).delivered
                     self.assertEqual(set(delivered), families)
 
-    def qualify(self, variant: promotion.ImageVariant) -> Path:
-        selected = Path(self.render(self.download_path, variant, "runtime"))
-        for suffix in promotion.TARGETS:
-            key = f"{variant.series}-{suffix}"
-            health = Path(self.render(self.upload_path, variant, suffix))
-            health.mkdir(parents=True, exist_ok=True)
-            provenance = health / "build-provenance.json"
-            provenance.write_text(json.dumps({"resolved_inputs": json.loads(self.inputs.read_text())}))
-            result = self.run_step("verification_pass", variant, suffix)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            proof = selected / f"dependency-health-verify-{key}"
-            proof.mkdir(parents=True, exist_ok=True)
-            (proof / "build-provenance.json").write_bytes(provenance.read_bytes())
-        return selected
 
-    def test_new_attempt_excludes_stale_local_proofs_but_accepts_downloaded_successes(self) -> None:
-        variant = VARIANTS[-1]
-        previous = self.qualify(variant)
-        self.attempt = "2"
-        self.assertFalse(Path(self.render(self.upload_path, variant, "runtime")).exists())
-        self.assertNotEqual(self.run_step("verified_pair", variant, "runtime").returncode, 0)
-        selected = Path(self.render(self.download_path, variant, "runtime"))
-        shutil.copytree(previous, selected)
-        self.assertEqual(self.run_step("verified_pair", variant, "runtime").returncode, 0)
-        self.run_id = "124"
-        self.assertFalse(Path(self.render(self.upload_path, variant, "runtime")).exists())
-        self.assertNotEqual(self.run_step("verified_pair", variant, "runtime").returncode, 0)
-
-    def test_each_series_requires_its_complete_pair_without_another_series(self) -> None:
-        for variant in VARIANTS:
-            with self.subTest(series=variant.series):
-                self.qualify(variant)
-                result = self.run_step("verified_pair", variant, "runtime")
-                self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_missing_failed_or_misbound_second_target_stops_publication(self) -> None:
-        variant = VARIANTS[-1]
-        selected = self.qualify(variant)
-        proof = selected / f"dependency-health-verify-{variant.series}-devtools/build-provenance.json"
-        original = proof.read_text()
-        mutations = {
-            "status": "failed",
-            "series": "unselected",
-            "odoo_source_revision": "b" * 40,
-            "source_commit": "d" * 40,
-            "run_id": "122",
-            "target": "runtime",
-            "scan_configuration_sha256": "0" * 64,
+class CandidatePinTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary_root = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_root.cleanup)
+        self.root = Path(temporary_root.name)
+        workflow = yaml.safe_load((HELPER_PATH.parents[1] / ".github/workflows/build.yml").read_text())
+        self.pin = next(step["run"] for step in workflow["jobs"]["verify"]["steps"] if step.get("id") == "published")
+        docker = self.root / "docker"
+        docker.write_text('#!/bin/sh\n[ "$1" = pull ] || exit 1\nprintf "%s\\n" "$@" > "$PULL_TRACE"\n')
+        docker.chmod(0o755)
+        self.series = VARIANTS[0].series
+        self.annotations = {
+            "io.github.cbusillo.build-run-number": "23",
+            "org.opencontainers.image.source": "https://github.com/example/images",
+            "org.opencontainers.image.revision": "c" * 40,
+            "io.github.cbusillo.odoo-series": self.series,
+            "io.github.cbusillo.odoo-source-revision": SOURCE_REVISION,
+            "io.github.cbusillo.image-target": "runtime",
         }
-        for field, value in mutations.items():
-            with self.subTest(field=field):
-                record = json.loads(original)
-                record["verification"][field] = value
-                proof.write_text(json.dumps(record))
-                self.assertNotEqual(self.run_step("verified_pair", variant, "runtime").returncode, 0)
-        record = json.loads(original)
-        record["resolved_inputs"]["cutoff"] = "different"
-        proof.write_text(json.dumps(record))
-        self.assertNotEqual(self.run_step("verified_pair", variant, "runtime").returncode, 0)
-        proof.unlink()
-        self.assertNotEqual(self.run_step("verified_pair", variant, "runtime").returncode, 0)
+        self.child = {"platform": {"os": "linux", "architecture": "amd64"}, "digest": "sha256:" + "a" * 64}
+        self.manifest = self.root / "manifest.json"
+        self.output = self.root / "output"
+        self.trace = self.root / "pull"
+
+    def run_pin(self) -> subprocess.CompletedProcess[str]:
+        self.trace.unlink(missing_ok=True)
+        return subprocess.run(
+            ["bash", "-c", self.pin],
+            env={
+                "PATH": f"{self.root}:{os.environ['PATH']}",
+                "EVIDENCE_ROOT": str(self.root),
+                "GITHUB_ENV": str(self.root / "env"),
+                "GITHUB_OUTPUT": str(self.output),
+                "GITHUB_REPOSITORY": "example/images",
+                "GITHUB_RUN_NUMBER": "23",
+                "GITHUB_SHA": "c" * 40,
+                "ODOO_SERIES": self.series,
+                "ODOO_SOURCE_REV": SOURCE_REVISION,
+                "PULL_TRACE": str(self.trace),
+                "TARGET": "runtime",
+            },
+            capture_output=True,
+            text=True,
+        )
+
+    def test_checks_the_pushed_child_and_carries_the_same_index_to_promotion(self) -> None:
+        self.manifest.write_text(json.dumps({"annotations": self.annotations, "manifests": [self.child]}))
+        result = self.run_pin()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        reference = f"{ROOT}@{self.child['digest']}"
+        self.assertEqual(self.trace.read_text().splitlines(), ["pull", "--platform", "linux/amd64", reference])
+        outputs = dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+        self.assertEqual(outputs["image"], reference)
+        self.assertEqual(outputs["digest"], "sha256:" + hashlib.sha256(self.manifest.read_bytes()).hexdigest())
+
+    def test_missing_or_misbound_candidate_never_runs_a_pull(self) -> None:
+        self.assertNotEqual(self.run_pin().returncode, 0)
+        for key in self.annotations:
+            with self.subTest(key=key):
+                annotations = {**self.annotations, key: "wrong"}
+                self.manifest.write_text(json.dumps({"annotations": annotations, "manifests": [self.child]}))
+                self.assertNotEqual(self.run_pin().returncode, 0)
+                self.assertFalse(self.trace.exists())
+        self.manifest.write_text(json.dumps({"annotations": self.annotations, "manifests": [self.child, self.child]}))
+        self.assertNotEqual(self.run_pin().returncode, 0)
+        self.assertFalse(self.trace.exists())
 
 
 class NightlyTagTest(unittest.TestCase):
@@ -529,6 +492,9 @@ class NightlyTagTest(unittest.TestCase):
             git = tools / "git"
             git.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -c {shlex.quote(git_code)} "$@"\n')
             git.chmod(0o755)
+            docker = tools / "docker"
+            docker.write_text('#!/bin/sh\necho "$BASELINE_DIGEST"\n')
+            docker.chmod(0o755)
             clock = tools / "date"
             clock.write_text('#!/bin/sh\necho "$CLOCK_DATE"\n')
             clock.chmod(0o755)
@@ -536,6 +502,8 @@ class NightlyTagTest(unittest.TestCase):
             environment = {
                 "PATH": f"{tools}:{os.environ['PATH']}",
                 "SOURCE_REVISIONS": json.dumps(revisions),
+                "GITHUB_REPOSITORY": "example/images",
+                "BASELINE_DIGEST": "sha256:" + "b" * 64,
                 "CLOCK_DATE": "20261025",
                 "GITHUB_OUTPUT": str(output),
             }
@@ -544,6 +512,10 @@ class NightlyTagTest(unittest.TestCase):
             )
             resolved = dict(line.split("=", 1) for line in output.read_text().splitlines())
             self.assertEqual(json.loads(resolved["revisions"]), revisions)
+            self.assertEqual(
+                json.loads(resolved["upgrade_baselines"]),
+                {variant.series: f"{ROOT}@{environment['BASELINE_DIGEST']}" for variant in VARIANTS},
+            )
             for variant in VARIANTS:
                 aliases: list[set[str]] = []
                 for target, current_day in (("runtime", "20261025"), ("devtools", "20261026")):
