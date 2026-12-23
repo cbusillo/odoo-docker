@@ -469,6 +469,7 @@ class VerificationHealthTest(unittest.TestCase):
         self.environment["FAKE_SCAN_REPORT"] = json.dumps(report(vulnerable=True))
         self.assertNotEqual(self.run_script(self.step("verify", "candidate_absolute")).returncode, 0)
 
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--fake-tool"]:
         raise SystemExit(fake_tool(sys.argv[2], sys.argv[3:]))

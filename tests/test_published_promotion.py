@@ -356,6 +356,7 @@ class PublicationTagsTest(unittest.TestCase):
         output.unlink(missing_ok=True)
         return subprocess.run(
             ["bash", "-euo", "pipefail", "-c", script],
+            check=False,
             env={
                 "PATH": os.environ["PATH"],
                 "ODOO_SERIES": variant.series,
@@ -439,6 +440,7 @@ class CandidatePinTest(unittest.TestCase):
         self.trace.unlink(missing_ok=True)
         return subprocess.run(
             ["bash", "-c", self.pin],
+            check=False,
             env={
                 "PATH": f"{self.root}:{os.environ['PATH']}",
                 "EVIDENCE_ROOT": str(self.root),
