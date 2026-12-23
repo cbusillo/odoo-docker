@@ -419,13 +419,13 @@ lives in the owning module's `i18n_extra/` directory in the image.
   or registry-cache export. Task branches ignore `publish_stable=true` as well;
   stable publication requires `main`. Shared caches remain readable.
   Follow the [trial cleanup instructions](AGENTS.md#workflow-metadata).
+  Candidate, nightly, source, build and cache names use the configured alias prefix;
+  all stable tags use the series. Local verification tags, evidence and artifacts
+  include the series to prevent cross-version collisions.
 - For an urgent fix, dispatch `Build And Publish Images` on the fix branch with
   `publish_stable=false`. Use the run-scoped `build-*` image only after it passes
   the same scan and smoke test on the published digest. Move the product back
   to the landed image once the fix is published from `main`.
-  Candidate, nightly, source, build and cache names use the configured alias prefix;
-  all stable tags use the series. Local verification tags, evidence and artifacts
-  include the series to prevent cross-version collisions.
 - Train candidates run full validation through their generated batch PR,
   reporting `image-verification` without publishing or a second train-push
   build. This repository uses merge commits without CODEOWNERS assignments;
