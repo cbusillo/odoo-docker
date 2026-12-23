@@ -125,6 +125,21 @@ The 20.0 images also carry OCA's AGPL-3 `web_dark_mode` from
 `OCA_WEB_REV`. House Standard installs it to select Odoo's backend light or
 dark bundle per user. MuK's Community theme supplies the dark palette.
 
+The 20.0 images carry OCA's LGPL-3 `project_key` from
+[OCA/project](https://github.com/OCA/project/tree/20.0/project_key), pinned by
+`OCA_PROJECT_REV`. Installing it backfills project and task keys and creates a
+number sequence per project. The
+[archived-project patch](patches/20.0-project-key-archived-backfill.patch)
+includes archived projects and tasks so task numbering works when they are
+unarchived. Remove the patch when the OCA pin contains the fix.
+
+Sites can also explicitly install AGPL-3 `project_timeline` from the
+[unmerged 20.0 port](https://github.com/OCA/project/pull/1887), pinned separately
+by `OCA_PROJECT_TIMELINE_REV`. It installs AGPL-3 `web_timeline` from the existing
+`OCA_WEB_REV` pin as a dependency. The bundled
+vis-timeline 7.7.3 declares MIT or Apache-2.0. The image dependency scan does
+not inventory the vendored JavaScript bundle.
+
 The 20.0 images carry OCA Product Sequence from the
 [unmerged 20.0 port](https://github.com/OCA/product-attribute/pull/2445) pinned
 by `OCA_PRODUCT_ATTRIBUTE_REV`. Installation is opt-in. The image omits the
@@ -630,6 +645,9 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   scoped to the user.
   On images carrying Product Sequence, the smoke installs it over active and
   archived goods and services and compares their stored references and barcodes.
+  On images carrying Project Key, the smoke installs both Project addons over
+  an archived project, then unarchives it and checks numbering for an existing
+  task, a new task and a task moved into the project.
   When Audit Log is packaged, the smoke checks that it stays uninstalled on the
   default database and explicitly installs it on a second database, where an
   upstream test subscribes a rule and checks that a synthetic record is logged.
