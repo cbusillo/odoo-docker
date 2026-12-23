@@ -885,7 +885,7 @@ jobs:
     runs-on: [self-hosted, linux, x64, chris-testing-publish-cache]
     timeout-minutes: 240
     concurrency:
-      group: odoo-docker-publish
+      group: odoo-docker-publish-${{ matrix.suffix }}
       cancel-in-progress: false
       queue: max
     needs: [resolve_source, resolve_inputs, verify]
@@ -895,7 +895,7 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
         variant: ${{ fromJSON(needs.resolve_source.outputs.variants) }}
         target: [runtime, runtime-devtools]
@@ -959,6 +959,15 @@ jobs:
           name: odoo-docker-chris-testing
           cleanup: false
           keep-state: true
+
+      - name: Isolate registry login from other runners on the host
+        run: |
+          set -euo pipefail
+          docker_config="${DOCKER_CONFIG:-${HOME}/.docker}"
+          {
+            echo "BUILDX_CONFIG=${BUILDX_CONFIG:-${docker_config}/buildx}"
+            echo "DOCKER_CONFIG=$(mktemp -d "${RUNNER_TEMP}/publish-docker.XXXXXX")"
+          } >>"${GITHUB_ENV}"
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

@@ -422,6 +422,10 @@ lives in the owning module's `i18n_extra/` directory in the image.
   Candidate, nightly, source, build and cache names use the configured alias prefix;
   all stable tags use the series. Local verification tags, evidence and artifacts
   include the series to prevent cross-version collisions.
+- For an urgent fix, dispatch `Build And Publish Images` on the fix branch with
+  `publish_stable=false`. Use the run-scoped `build-*` image only after it passes
+  the same scan and smoke test on the published digest. Move the product back
+  to the landed image once the fix is published from `main`.
 - Train candidates run full validation through their generated batch PR,
   reporting `image-verification` without publishing or a second train-push
   build. This repository uses merge commits without CODEOWNERS assignments;
@@ -448,7 +452,7 @@ same verification gate.
 ## CI Cache Policy
 
 - Verify jobs run on the `chris-testing-build` self-hosted lane and reuse a
-  persistent per-runner Buildx builder for single-platform smoke images. The
+  persistent Buildx builder on the host for single-platform smoke images. The
   tracked dependency refresh keeps the apt refresh key and language-package
   cutoff stable for PRs and branch trials. When layers rebuild, the builder
   keeps signed apt indexes and downloaded archives in its cache mounts.
@@ -460,9 +464,11 @@ same verification gate.
   FFmpeg layer across Odoo revisions when the package inputs and Playwright
   pin match. The assembled devtools image checks Chromium against its system
   libraries. AMD64 verification runs the database-bound browser smoke.
-- Publish jobs run on the `chris-testing-publish-cache` self-hosted lane and
-  reuse a persistent per-runner Buildx builder, with GHCR registry cache as
-  the portable fallback.
+- The two existing `chris-testing-publish-cache` slots can publish runtime
+  and devtools in parallel. Each target queues behind other runs of that
+  target, and a separate promotion job still requires both checked digests.
+  Publishers share the host's persistent Buildx builder and use separate
+  Docker registry logins. The GHCR registry cache is the portable fallback.
 - After each run, the verify and publish jobs each prune builder cache older
   than 7 days while their builder holds more than 60 GB, so local BuildKit
   state stays warm without growing forever.
@@ -697,8 +703,7 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   surface. Standard-library virtual environment bootstrapping with bundled
   `pip` is intentionally unavailable; use `uv venv` instead.
 
-Publishing jobs share GitHub's native queued concurrency group through alias
-promotion. Each candidate records the workflow run
+Each candidate records the workflow run
 number in an OCI `io.github.cbusillo.build-run-number` annotation. Promotion
 reads each alias directly from the registry and compares each family
 independently. A newer stable or nightly alias on either target protects the
