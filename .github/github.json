@@ -39,12 +39,7 @@
       "dockerfile": "docker run --rm -v \"$PWD:/work:ro\" -w /work hadolint/hadolint:v2.14.0 hadolint Dockerfile"
     },
     "inspection": {
-      "ide": "PyCharm",
-      "scopePreference": [
-        "changed_files",
-        "directory",
-        "whole_project"
-      ],
+      "command": "inspect-python --changed",
       "prepare": "uv run --locked --python 3.13 --group inspection --with 'odoo-devkit @ git+https://github.com/cbusillo/odoo-devkit.git@652b0b5c47a84acf215a39e831629d2f3c076e78' platform workspace prepare-ide"
     },
     "docsRequiredWhen": [

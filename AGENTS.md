@@ -74,27 +74,14 @@ Evidence: [README.md](README.md); tenant business logic belongs downstream.
 
 ## Release Gate
 
-- Before release-oriented changes, run JetBrains inspections with the PyCharm
-  inspection tool on changed scope and then whole-project scope.
+- Before release-oriented changes, run the [Python inspection command](README.md#local-python-inspections)
+  for changed files, then run `inspect-python` for the whole project.
 - Treat local image validation as part of the gate: build the affected target,
   run the matching smoke script, run `scripts/smoke-db-init.sh` for runtime
   database initialization coverage, and run `scripts/test-downstream-helpers.sh`
   for runtime changes that affect downstream behavior.
 - If a change affects downstream image semantics, verify with a real local
   build instead of reasoning from the Dockerfile alone.
-
-## PyCharm Inspection Notes
-
-- Use the PyCharm inspection tool instead of guessing from editor gutters.
-- Current known whole-project false positives are acceptable noise:
-  - Dockerfile variable resolution warnings for standard Docker build vars like
-    `$BUILDPLATFORM` and `$TARGETPLATFORM`
-  - Dockerfile shell-local variable resolution warnings inside `RUN` steps
-  - `.dockerignore` `IgnoreCoverEntry` warnings
-- Do not churn on those current findings unless you are intentionally changing
-  the inspection profile or the affected Dockerfile / `.dockerignore` logic.
-- Do not blanket-disable inspections. If tuning is needed, prefer narrow
-  file-scope or inspection-scope exceptions.
 
 ## Editing Guardrails
 

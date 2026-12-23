@@ -45,15 +45,21 @@ Local builds select it from
 
 ## Local Python Inspections
 
+Run `qualityGate.inspection.command` from [`.github/github.json`](.github/github.json)
+with [agent-catalog's `inspect-python`](https://github.com/cbusillo/agent-catalog/blob/main/docs/python-inspection.md)
+from this checkout. Record the result. Exit 0 means clean, 1 means findings,
+and 2 means UNKNOWN. Resolve the reported cause before counting an UNKNOWN
+run as inspection evidence.
+
 `uv sync --locked` installs the development dependencies for the Python
 helpers. The preparation command also syncs the locked `inspection` group
-for native PyCharm inspections. This environment does not determine
+for Python inspection. This environment does not determine
 image dependencies. The Docker build excludes `.venv`, `pyproject.toml`, and
 `uv.lock` from its context.
 
-Run `qualityGate.inspection.prepare` from
-[`.github/github.json`](.github/github.json) in the exact checkout before
-opening it in PyCharm. Devkit resolves the current revision for the
+The inspector runs `qualityGate.inspection.prepare` in its private copy.
+For interactive PyCharm setup, run that prepare command in the exact checkout.
+Devkit resolves the current revision for the
 Dockerfile's `ODOO_SOURCE_REF` and exports the source and community addon
 stages with Docker Buildx. The sources live in the external Devkit cache and appear as
 content roots alongside this checkout's runtime health addon and test
