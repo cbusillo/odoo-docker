@@ -1,4 +1,12 @@
 env = globals()["env"]
+
+modules = env["ir.module.module"].search(
+    [("name", "in", ["project_key", "project_timeline", "web_timeline"])]
+)
+assert len(modules) == 3 and set(modules.mapped("state")) == {"uninstalled"}, (
+    modules.mapped("state")
+)
+
 Project = env["project.project"].with_context(tracking_disable=True)
 Task = env["project.task"].with_context(tracking_disable=True)
 

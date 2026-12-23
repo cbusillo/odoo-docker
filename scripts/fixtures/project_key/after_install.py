@@ -5,11 +5,7 @@ Task = env["project.task"].with_context(active_test=False, tracking_disable=True
 archived_project = Project.search([("name", "=", "Archived Project")])
 existing_task = Task.search([("name", "=", "Existing archived task")])
 moved_task = Task.search([("name", "=", "Task to move")])
-addon_names = ["project_key", "project_timeline", "web_timeline"]
-installed = env["ir.module.module"].search(
-    [("name", "in", addon_names), ("state", "=", "installed")]
-)
-assert set(installed.mapped("name")) == set(addon_names), installed.mapped("name")
+assert "timeline" in env.ref("project.action_view_task").view_mode.split(",")
 assert archived_project and not archived_project.active
 assert existing_task and not existing_task.active
 

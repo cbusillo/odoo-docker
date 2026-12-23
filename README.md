@@ -136,8 +136,7 @@ unarchived. Remove the patch when the OCA pin contains the fix.
 Sites can also explicitly install AGPL-3 `project_timeline` from the
 [unmerged 20.0 port](https://github.com/OCA/project/pull/1887), pinned separately
 by `OCA_PROJECT_TIMELINE_REV`. It installs AGPL-3 `web_timeline` from the existing
-`OCA_WEB_REV` pin as a dependency. When the port merges, copy `project_timeline`
-from the merged Project pin and remove its separate pin. The bundled
+`OCA_WEB_REV` pin as a dependency. The bundled
 vis-timeline 7.7.3 declares MIT or Apache-2.0. The image dependency scan does
 not inventory the vendored JavaScript bundle.
 
