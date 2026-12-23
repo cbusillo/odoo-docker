@@ -8,23 +8,23 @@ diff --git a/odoo/tools/pdf/incremental_writer.py b/odoo/tools/pdf/incremental_w
 -            obj_data.write_to_stream(output, None)
 +            obj_data.write_to_stream(output)
              output.write(b"\nendobj\n")
- 
+
          return xref_entries
 @@ -197,7 +197,7 @@
              xref_stream_object[NameObject(TK.ENCRYPT)] = pdf_reader.trailer.raw_get(TK.ENCRYPT)
- 
+
          output.write(f"{xref_stream_obj_id} 0 obj\n".encode("latin-1"))
 -        xref_stream_object.write_to_stream(output, None)
 +        xref_stream_object.write_to_stream(output)
          output.write(b"\nendobj\n")
- 
+
          output.write(f"startxref\n{xref_start_offset}\n%%EOF\n".encode("latin-1"))
 @@ -263,7 +263,7 @@
          if TK.ENCRYPT in pdf_reader.trailer:
              trailer[NameObject(TK.ENCRYPT)] = pdf_reader.trailer.raw_get(TK.ENCRYPT)
- 
+
 -        trailer.write_to_stream(output, None)
 +        trailer.write_to_stream(output)
          output.write(f"\nstartxref\n{xref_start}\n%%EOF\n".encode("latin-1"))
- 
+
      def _find_last_startxref(self, data):
