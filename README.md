@@ -821,6 +821,12 @@ validation, including rejection of malformed boxes. Community 19 is unchanged.
 The upstream `test_base:TestPdf` and `test_base:TestSignature` tests cover PDF
 handling and signature placement, including the missing-box fixture.
 
+The Community 20 build also applies
+[`20.0-pypdf-incremental-writer.patch`](patches/20.0-pypdf-incremental-writer.patch)
+because pypdf 7 removed the optional argument from object serialization.
+Remove this patch when the built Odoo revision supports pypdf 7 in its
+incremental writer and `test_base:TestSignature` passes without the patch.
+
 ## Website link labels
 
 The Community 20 image keeps inline SVG icons and visually hidden text when the
