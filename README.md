@@ -419,6 +419,10 @@ lives in the owning module's `i18n_extra/` directory in the image.
   or registry-cache export. Task branches ignore `publish_stable=true` as well;
   stable publication requires `main`. Shared caches remain readable.
   Follow the [trial cleanup instructions](AGENTS.md#workflow-metadata).
+- For an urgent fix, dispatch `Build And Publish Images` on the fix branch with
+  `publish_stable=false`. Use the run-scoped `build-*` image only after it passes
+  the same scan and smoke test on the published digest. Move the product back
+  to the landed image once the fix is published from `main`.
   Candidate, nightly, source, build and cache names use the configured alias prefix;
   all stable tags use the series. Local verification tags, evidence and artifacts
   include the series to prevent cross-version collisions.
@@ -460,9 +464,11 @@ same verification gate.
   FFmpeg layer across Odoo revisions when the package inputs and Playwright
   pin match. The assembled devtools image checks Chromium against its system
   libraries. AMD64 verification runs the database-bound browser smoke.
-- Publish jobs run on the `chris-testing-publish-cache` self-hosted lane and
-  reuse a persistent per-runner Buildx builder, with GHCR registry cache as
-  the portable fallback.
+- The two existing `chris-testing-publish-cache` slots can publish runtime
+  and devtools in parallel. Each target queues behind other runs of that
+  target, and a separate promotion job still requires both checked digests.
+  Publishers share the host's persistent Buildx builder and use separate
+  Docker registry logins. The GHCR registry cache is the portable fallback.
 - After each run, the verify and publish jobs each prune builder cache older
   than 7 days while their builder holds more than 60 GB, so local BuildKit
   state stays warm without growing forever.
