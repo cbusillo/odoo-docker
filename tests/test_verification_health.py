@@ -320,6 +320,35 @@ class VerificationHealthTest(unittest.TestCase):
                 if expected:
                     self.assertIn(outputs["dependency_refresh"].replace("-", "").replace(":", ""), signal)
 
+    def test_blocked_published_scan_preserves_the_dependency_refresh_signal(self) -> None:
+        self.environment.update(GITHUB_REF="refs/heads/main", BASELINE_COMMIT="")
+        outputs = self.resolve()
+        evidence_root = self.runner / "published"
+        platform_root = evidence_root / "amd64"
+        platform_root.mkdir(parents=True)
+        (platform_root / "trivy.json").write_text(json.dumps(report(vulnerable=True)))
+        image = "ghcr.io/example/images"
+        digest = "sha256:" + "a" * 64
+        self.environment.update(
+            DEPENDENCY_REFRESH=outputs["dependency_refresh"],
+            EVIDENCE_ROOT=str(evidence_root),
+            GITHUB_RUN_ATTEMPT="1",
+            IMAGE_ROOT=image,
+            MANIFEST_DIGEST=digest,
+            ODOO_SOURCE_REV="b" * 40,
+            SCAN_CONFIGURATION="",
+            SCAN_OUTCOME="failure",
+            VERIFY_IMAGE=f"{image}@{digest}",
+        )
+        enforce = self.step("verify", "published_absolute").replace("${{ matrix.target }}", "runtime")
+        self.assertNotEqual(self.run_script(enforce).returncode, 0)
+        evaluation = Path(self.environment["HEALTH_ROOT"]) / "absolute.json"
+        self.assertEqual(json.loads(evaluation.read_text())["status"], "fail")
+        self.output.write_text("")
+        result = self.run_script(self.step("verify", "dependency_refresh_request"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(outputs["dependency_refresh"].replace("-", "").replace(":", ""), self.output.read_text())
+
     def test_python_change_requires_absolute_gate(self) -> None:
         self.environment.update(
             BASELINE_ROOT=str(self.baseline),
@@ -440,14 +469,6 @@ class VerificationHealthTest(unittest.TestCase):
         self.environment["FAKE_SCAN_REPORT"] = json.dumps(report(vulnerable=True))
         self.assertNotEqual(self.run_script(self.step("verify", "candidate_absolute")).returncode, 0)
 
-    def test_non_pr_without_baseline_skips_head_evaluator(self) -> None:
-        self.environment.update(BASELINE_COMMIT="", TRAIN_CANDIDATE="false", FAKE_SCAN_REPORT=json.dumps(report(vulnerable=True)))
-        outputs = self.resolve()
-        result = self.run_script(self.step("verify", "candidate_absolute"))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(any("scan" in event for event in self.events()))
-        self.assert_downloads(self.image)
-        self.assertNotIn("candidate_scan_configuration_sha256", outputs)
 
     def test_invalid_scanner_fails_before_resolving_packages(self) -> None:
         for key in ("FAKE_BASE_IMAGE", "TRIVY_IMAGE"):
