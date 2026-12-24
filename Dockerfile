@@ -62,7 +62,7 @@ ARG OCA_SERVER_TOOLS_REV=5c998f430dfdb9824e3d032b0cfe58cc914bcf81
 ARG OCA_SERVER_TOOLS_NAME_SEARCH_REPOSITORY=https://github.com/OCA/server-tools.git
 ARG OCA_SERVER_TOOLS_NAME_SEARCH_REV=df4453b322ee6116599fbeb666a7f043144911bd
 WORKDIR /source
-COPY patches/20.0-muk-appsbar-*.patch patches/20.0-auditlog-snapshot.patch patches/20.0-product-sequence-install.patch patches/20.0-document-page-own-approval.patch patches/20.0-project-key-archived-backfill.patch /patches/
+COPY patches/20.0-muk-appsbar-*.patch patches/20.0-auditlog-snapshot.patch patches/20.0-product-sequence-install.patch patches/20.0-document-page-own-approval.patch patches/20.0-project-key-archived-backfill.patch patches/20.0-project-key-kanban-nowrap.patch /patches/
 RUN set -eux; \
     mkdir addons; \
     copy_pinned_modules() { \
@@ -86,6 +86,7 @@ RUN set -eux; \
       copy_pinned_modules "${OCA_WEB_REPOSITORY}" "${OCA_WEB_REV}" AGPL-3 "web_dark_mode web_timeline"; \
       copy_pinned_modules "${OCA_PROJECT_REPOSITORY}" "${OCA_PROJECT_REV}" LGPL-3 project_key; \
       git -C addons apply /patches/20.0-project-key-archived-backfill.patch; \
+      git -C addons apply /patches/20.0-project-key-kanban-nowrap.patch; \
       copy_pinned_modules "${OCA_PROJECT_REPOSITORY}" "${OCA_PROJECT_TIMELINE_REV}" AGPL-3 project_timeline; \
       copy_pinned_modules "${OCA_PRODUCT_ATTRIBUTE_REPOSITORY}" "${OCA_PRODUCT_ATTRIBUTE_REV}" AGPL-3 product_sequence; \
       git -C addons apply /patches/20.0-product-sequence-install.patch; \
