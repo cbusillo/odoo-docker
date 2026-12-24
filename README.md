@@ -137,7 +137,10 @@ The 20.0 images carry OCA's LGPL-3 `project_key` from
 number sequence per project. The
 [archived-project patch](patches/20.0-project-key-archived-backfill.patch)
 includes archived projects and tasks so task numbering works when they are
-unarchived. Remove the patch when the OCA pin contains the fix.
+unarchived. The [Kanban patch](patches/20.0-project-key-kanban-nowrap.patch)
+keeps task numbers on one line on the board. Upgrade `project_key` on
+existing databases to load the updated view. Remove each patch when the OCA
+pin contains its fix.
 
 Sites can also explicitly install AGPL-3 `project_timeline` from the
 [unmerged 20.0 port](https://github.com/OCA/project/pull/1887), pinned separately
