@@ -149,6 +149,13 @@ by `OCA_PROJECT_TIMELINE_REV`. It installs AGPL-3 `web_timeline` from the existi
 vis-timeline 7.7.3 declares MIT or Apache-2.0. The image dependency scan does
 not inventory the vendored JavaScript bundle.
 
+The 20.0 images also carry OCA's opt-in AGPL-3 `repair_timesheet` from
+[OCA/repair 19.0](https://github.com/OCA/repair/tree/7449852e19ef6e328aaa2a82c74c208960e0e19a/repair_timesheet),
+pinned by `OCA_REPAIR_TIMESHEET_REV`. The
+[20.0 port](patches/20.0-repair-timesheet.patch) keeps the upstream module
+and adapts it to Community 20. Remove the local port and move the pin to the
+20.0 source when OCA publishes the module there.
+
 The 20.0 images carry OCA Product Sequence from the
 [unmerged 20.0 port](https://github.com/OCA/product-attribute/pull/2445) pinned
 by `OCA_PRODUCT_ATTRIBUTE_REV`. Installation is opt-in. The image omits the

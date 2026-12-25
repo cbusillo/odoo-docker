@@ -55,6 +55,8 @@ ARG OCA_WEB_REPOSITORY=https://github.com/OCA/web.git
 ARG OCA_WEB_REV=6af727582add72e0e00ea132fa527ccceb63a4bd
 ARG OCA_PRODUCT_ATTRIBUTE_REPOSITORY=https://github.com/OCA/product-attribute.git
 ARG OCA_PRODUCT_ATTRIBUTE_REV=b0aa90757aea6057f764fb0938550b76a465a0a1
+ARG OCA_REPAIR_REPOSITORY=https://github.com/OCA/repair.git
+ARG OCA_REPAIR_TIMESHEET_REV=7449852e19ef6e328aaa2a82c74c208960e0e19a
 ARG OCA_HELPDESK_REPOSITORY=https://github.com/OCA/helpdesk.git
 ARG OCA_HELPDESK_REV=53fce29ab66171532158804fc4dbd90d95c43fb6
 ARG OCA_SERVER_TOOLS_REPOSITORY=https://github.com/OCA/server-tools.git
@@ -62,7 +64,7 @@ ARG OCA_SERVER_TOOLS_REV=5c998f430dfdb9824e3d032b0cfe58cc914bcf81
 ARG OCA_SERVER_TOOLS_NAME_SEARCH_REPOSITORY=https://github.com/OCA/server-tools.git
 ARG OCA_SERVER_TOOLS_NAME_SEARCH_REV=df4453b322ee6116599fbeb666a7f043144911bd
 WORKDIR /source
-COPY patches/20.0-muk-appsbar-*.patch patches/20.0-auditlog-snapshot.patch patches/20.0-product-sequence-install.patch patches/20.0-document-page-own-approval.patch patches/20.0-project-key-archived-backfill.patch patches/20.0-project-key-kanban-nowrap.patch /patches/
+COPY patches/20.0-repair-timesheet.patch patches/20.0-muk-appsbar-*.patch patches/20.0-auditlog-snapshot.patch patches/20.0-product-sequence-install.patch patches/20.0-document-page-own-approval.patch patches/20.0-project-key-archived-backfill.patch patches/20.0-project-key-kanban-nowrap.patch /patches/
 RUN set -eux; \
     mkdir addons; \
     copy_pinned_modules() { \
@@ -90,6 +92,8 @@ RUN set -eux; \
       copy_pinned_modules "${OCA_PROJECT_REPOSITORY}" "${OCA_PROJECT_TIMELINE_REV}" AGPL-3 project_timeline; \
       copy_pinned_modules "${OCA_PRODUCT_ATTRIBUTE_REPOSITORY}" "${OCA_PRODUCT_ATTRIBUTE_REV}" AGPL-3 product_sequence; \
       git -C addons apply /patches/20.0-product-sequence-install.patch; \
+      copy_pinned_modules "${OCA_REPAIR_REPOSITORY}" "${OCA_REPAIR_TIMESHEET_REV}" AGPL-3 repair_timesheet; \
+      git -C addons apply /patches/20.0-repair-timesheet.patch; \
       copy_pinned_modules "${OCA_HELPDESK_REPOSITORY}" "${OCA_HELPDESK_REV}" AGPL-3 helpdesk_mgmt; \
       copy_pinned_modules "${OCA_SERVER_TOOLS_REPOSITORY}" "${OCA_SERVER_TOOLS_REV}" AGPL-3 auditlog; \
       git -C addons apply /patches/20.0-auditlog-snapshot.patch; \

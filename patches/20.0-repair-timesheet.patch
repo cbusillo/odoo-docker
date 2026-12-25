@@ -1,0 +1,10 @@
+diff --git a/repair_timesheet/__manifest__.py b/repair_timesheet/__manifest__.py
+--- a/repair_timesheet/__manifest__.py
++++ b/repair_timesheet/__manifest__.py
+@@ -5,5 +5,5 @@
+     "name": "Repair Timesheet",
+-    "version": "19.0.1.0.0",
++    "version": "20.0.1.0.0",
+     "category": "Repair",
+     "website": "https://github.com/OCA/repair",
+     "author": "APSL-Nagarro, Odoo Community Association (OCA)",
