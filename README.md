@@ -186,6 +186,15 @@ The 20.0 images carry OCA Helpdesk (`helpdesk_mgmt`, AGPL-3) from
 by `OCA_HELPDESK_REV`. The module includes the customer ticket portal, and each
 product can install it explicitly.
 
+Sites can also install AGPL-3 `helpdesk_mgmt_template` from
+[OCA/helpdesk 18.0](https://github.com/OCA/helpdesk/tree/882da27f313ebc075760d801dabe699092c10688/helpdesk_mgmt_template),
+pinned by `OCA_HELPDESK_TEMPLATE_REV`. The [20.0 patch](patches/20.0-helpdesk-mgmt-template.patch)
+lets staff set prompts on the category's `template_description` field. A category
+with prompts fills an empty description or replaces the last untouched prompts.
+Clearing the category or picking one without prompts keeps the description.
+Ticket descriptions supplied by the portal or an importer take precedence.
+The module stays uninstalled until a site opts in.
+
 `launchplane_runtime_health` is loaded as a server-wide module by default. It
 exposes `GET /launchplane/health` with `auth="none"` and `save_session=False`
 so Launchplane can verify the exact runtime serving a public lane without
