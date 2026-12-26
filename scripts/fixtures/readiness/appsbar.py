@@ -160,7 +160,8 @@ def check_toggle(page: Page) -> None:
     page.keyboard.press("Space")
     expect(contacts).to_be_visible()
     expect(make_small).to_be_hidden()
-    assert page.evaluate("document.activeElement === document.body || document.activeElement.checkVisibility()")
+    # Chromium moves focus off a newly hidden button on a later frame.
+    page.wait_for_function("document.activeElement === document.body || document.activeElement.checkVisibility()")
     page.set_viewport_size({"width": 1280, "height": 1000})
     expect(make_small).to_have_attribute("aria-disabled", "false")
     make_small.click()
