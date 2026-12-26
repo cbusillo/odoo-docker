@@ -20,7 +20,7 @@
     },
     {
       "customType": "regex",
-      "description": "Track the listed pins against branch heads. OCA_HELPDESK_TEMPLATE_REV stays pinned to 18.0 while it uses a local port. OCA_KNOWLEDGE_APPROVAL_REV is intentionally excluded until OCA/knowledge#669 merges. Then include document_page_approval in OCA_KNOWLEDGE_MODULES and remove its separate pin. OCA_PROJECT_TIMELINE_REV is intentionally excluded until OCA/project#1887 merges. Then copy project_timeline from OCA_PROJECT_REV and remove its separate pin.",
+      "description": "Track the listed pins against branch heads. OCA_KNOWLEDGE_APPROVAL_REV is intentionally excluded until OCA/knowledge#669 merges. Then include document_page_approval in OCA_KNOWLEDGE_MODULES and remove its separate pin. OCA_PROJECT_TIMELINE_REV is intentionally excluded until OCA/project#1887 merges. Then copy project_timeline from OCA_PROJECT_REV and remove its separate pin.",
       "managerFilePatterns": ["/^Dockerfile$/"],
       "matchStrings": [
         "(?m)^ARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_PROJECT|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS|OCA_SERVER_TOOLS_NAME_SEARCH)_REPOSITORY=(?<packageName>https://github\\.com/(?<depName>[\\w-]+/[\\w-]+)\\.git)\\r?\\nARG (?:MUK_MODULES|OCA_KNOWLEDGE|OCA_PROJECT|OCA_WEB|OCA_PRODUCT_ATTRIBUTE|OCA_HELPDESK|OCA_SERVER_TOOLS|OCA_SERVER_TOOLS_NAME_SEARCH)_REV=(?<currentDigest>[a-f0-9]{40})\\r?$"

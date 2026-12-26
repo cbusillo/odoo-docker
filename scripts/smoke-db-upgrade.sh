@@ -53,14 +53,19 @@ docker run -d \
 	"${postgres_image}" >/dev/null
 
 # Build the existing database the way a product has it: Website plus every
-# image-owned addon, installed by the image products run today. The fixture
-# addon depends only on base, so it loads before Website, and gains its view
-# in the upgrade below.
+# image-owned addon the candidate still ships, installed by the image products
+# run today. A product uninstalls a retired addon before it takes the new
+# image; smoke-runtime.sh catches one dropped by accident. The fixture addon
+# depends only on base, so it loads before Website, and gains its view in the
+# upgrade below.
+candidate_addons="$(docker run --rm --entrypoint ls "${candidate_image}" /opt/launchplane/addons | LC_ALL=C sort)"
 run_odoo "${baseline_image}" "
+retired=\$(LC_ALL=C comm -23 <(ls /opt/launchplane/addons | LC_ALL=C sort) <(printf '%s\n' '${candidate_addons}') | paste -sd, -)
+echo \"Addons this image retires: \${retired:-none}\"
 for _ in {1..60}; do pg_isready -q -d postgres && break; sleep 1; done
 pg_isready -d postgres
 printf '<odoo/>\n' > /tmp/fixture-addons/upgrade_view_fixture/views/ir_model.xml
-modules=website,upgrade_view_fixture,\$(ls /opt/launchplane/addons | paste -sd, -)
+modules=website,upgrade_view_fixture,\$(LC_ALL=C comm -12 <(ls /opt/launchplane/addons | LC_ALL=C sort) <(printf '%s\n' '${candidate_addons}') | paste -sd, -)
 odoo-bin -d '${db_name}' --addons-path=\"\${addons_path}\" --init \"\${modules}\" --without-demo \
   --http-interface=127.0.0.1 --stop-after-init --log-level=warn
 "

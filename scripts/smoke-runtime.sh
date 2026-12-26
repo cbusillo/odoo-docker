@@ -43,8 +43,8 @@ case "${EXPECTED_ODOO_SERIES}" in
     test -f /opt/launchplane/addons/project_timeline/__manifest__.py
     test -f /opt/launchplane/addons/web_timeline/__manifest__.py
     test -f /opt/launchplane/addons/product_sequence/__manifest__.py
+    test -f /opt/launchplane/addons/repair_timesheet/__manifest__.py
     test -f /opt/launchplane/addons/helpdesk_mgmt/__manifest__.py
-    test -f /opt/launchplane/addons/helpdesk_mgmt_template/__manifest__.py
     test -f /opt/launchplane/addons/auditlog/__manifest__.py
     test -f /opt/launchplane/addons/base_name_search_improved/__manifest__.py
     ;;
@@ -57,8 +57,8 @@ case "${EXPECTED_ODOO_SERIES}" in
     test ! -e /opt/launchplane/addons/project_timeline
     test ! -e /opt/launchplane/addons/web_timeline
     test ! -e /opt/launchplane/addons/product_sequence
+    test ! -e /opt/launchplane/addons/repair_timesheet
     test ! -e /opt/launchplane/addons/helpdesk_mgmt
-    test ! -e /opt/launchplane/addons/helpdesk_mgmt_template
     test ! -e /opt/launchplane/addons/auditlog
     test ! -e /opt/launchplane/addons/base_name_search_improved
     ;;
