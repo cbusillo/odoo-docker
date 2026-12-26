@@ -165,10 +165,11 @@ if [[ -f /opt/launchplane/addons/auditlog/__manifest__.py ]]; then
 fi
 " < "${fixture_dir}/auditlog/website.py"
 
-COPYFILE_DISABLE=1 tar -C "${repo_dir}" -cf - scripts/fixtures/product_sequence/first_install.py tests/fixtures/preferences_onchange.py scripts/fixtures/project_key \
+COPYFILE_DISABLE=1 tar -C "${repo_dir}" -cf - scripts/fixtures/product_sequence/first_install.py tests/fixtures/helpdesk_template_{before,after}_install.py tests/fixtures/preferences_onchange.py scripts/fixtures/project_key \
 	| docker run --rm -i --network "${network_name}" \
 	-e PGHOST="${postgres_container}" -e PGUSER="${db_user}" -e ODOO_DB_PASSWORD="${db_password}" \
 	--entrypoint /bin/bash "${image_reference}" -ec '
+set -o pipefail
 db_name="$1"
 fixture_root="$(mktemp -d)"
 tar -xf - -C "${fixture_root}"
@@ -180,6 +181,30 @@ if grep -Eq "^version_info = \(20," /odoo/odoo/release.py; then
 fi
 if [[ -f /opt/launchplane/addons/product_sequence/__manifest__.py ]]; then
   run_fixture scripts/fixtures/product_sequence/first_install.py
+fi
+if [[ -f /opt/launchplane/addons/helpdesk_mgmt_template/__manifest__.py ]]; then
+  helpdesk_state() {
+    PGPASSWORD="${ODOO_DB_PASSWORD}" psql -X -v ON_ERROR_STOP=1 -d "${db_name}" -Atc "$1"
+  }
+  ticket_rows="SELECT id, category_id, description FROM helpdesk_ticket WHERE name LIKE \$\$Template smoke: %\$\$ ORDER BY id"
+  module_state="SELECT state FROM ir_module_module WHERE name = \$\$helpdesk_mgmt_template\$\$"
+  run_fixture tests/fixtures/helpdesk_template_before_install.py
+  before_install="$(helpdesk_state "${ticket_rows}")"
+  test -n "${before_install}"
+  odoo-bin -d "${db_name}" --init helpdesk_mgmt_template --test-tags /helpdesk_mgmt_template \
+    --without-demo --http-interface=127.0.0.1 --stop-after-init --log-level=warn \
+    --log-handler=odoo.tests:INFO --log-handler=odoo.addons.helpdesk_mgmt_template.tests:INFO \
+    2>&1 | tee /tmp/odoo-helpdesk-template-tests.log
+  grep -Eq "odoo[.]addons[.]helpdesk_mgmt_template[.]tests[.]test_helpdesk_ticket: Starting " /tmp/odoo-helpdesk-template-tests.log
+  grep -Eq "odoo[.]tests[.]result: 0 failed, 0 error[(]s[)] of [1-9][0-9]* tests" /tmp/odoo-helpdesk-template-tests.log
+  test "$(helpdesk_state "${module_state}")" = installed
+  test "$(helpdesk_state "${ticket_rows}")" = "${before_install}"
+  run_fixture tests/fixtures/helpdesk_template_after_install.py
+  before_uninstall="$(helpdesk_state "${ticket_rows}")"
+  printf "[options]\naddons_path = %s\n" "${ODOO_ADDONS_PATH}" > "${fixture_root}/helpdesk-uninstall.conf"
+  odoo-bin module uninstall -c "${fixture_root}/helpdesk-uninstall.conf" -D "${ODOO_DATA_DIR}" -d "${db_name}" helpdesk_mgmt_template
+  test "$(helpdesk_state "${module_state}")" = uninstalled
+  test "$(helpdesk_state "${ticket_rows}")" = "${before_uninstall}"
 fi
 if [[ -f /opt/launchplane/addons/project_key/__manifest__.py ]]; then
   db_name="${db_name}_project"
