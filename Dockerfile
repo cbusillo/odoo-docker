@@ -332,6 +332,10 @@ ENV ODOO_ADDONS_PATH=/opt/project/addons,/opt/extra_addons,/opt/launchplane/addo
 ENV ODOO_SERVER_WIDE_MODULES=base,web,launchplane_runtime_health
 ENV ODOO_DATA_DIR=/volumes/data
 
+# Without this, every new container compiles Odoo as it starts, several times during a release.
+RUN PYTHONWARNINGS=ignore /venv/bin/python -m compileall -q -j 0 -x '/tests?/' /odoo /opt/launchplane/addons /venv/lib /opt/uv/python \
+    && find /odoo /opt/launchplane/addons /venv/lib /opt/uv/python -name __pycache__ -exec chown -R ubuntu:ubuntu {} +
+
 WORKDIR /volumes
 USER ubuntu
 
