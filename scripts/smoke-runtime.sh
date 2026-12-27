@@ -63,6 +63,28 @@ case "${EXPECTED_ODOO_SERIES}" in
     test ! -e /opt/launchplane/addons/base_name_search_improved
     ;;
 esac
+/venv/bin/python - <<"PY"
+from importlib.util import cache_from_source
+from pathlib import Path
+
+
+def is_compiled(source: Path) -> bool:
+    cached = Path(cache_from_source(source))
+    status = source.stat()
+    expected = int(status.st_mtime).to_bytes(4, "little") + status.st_size.to_bytes(4, "little")
+    return cached.is_file() and cached.read_bytes()[8:16] == expected
+
+
+sources = [
+    source
+    for root in ("/odoo", "/opt/launchplane/addons")
+    for source in Path(root).rglob("*.py")
+    if not {"test", "tests"} & set(source.parts)
+]
+stale = [str(source) for source in sources if not is_compiled(source)]
+if stale or not sources:
+    raise SystemExit(f"{len(stale)} of {len(sources)} Odoo files would be compiled at startup, such as {stale[:3]}")
+PY
 test ! -e /opt/launchplane/addons/muk_web_enterprise_theme
 test -f /volumes/config/_generated.conf
 /venv/bin/python - <<"PY"

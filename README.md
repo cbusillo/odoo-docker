@@ -318,6 +318,10 @@ lives in the owning module's `i18n_extra/` directory in the image.
 
 ## Downstream Build Contract
 
+The image ships Odoo, its image-owned addons and its Python packages compiled,
+without their test files, so a new container doesn't compile them as it starts.
+Addons copied in later aren't covered; compile those in the build that adds them.
+
 - Downstream images inherit a single shared Python environment at `/venv`.
 - `/venv` is not configurable; downstream images must extend it additively and
   must not recreate it.
