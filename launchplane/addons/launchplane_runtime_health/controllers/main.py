@@ -7,7 +7,7 @@ from ipaddress import ip_address
 from typing import TYPE_CHECKING, cast
 
 import psycopg2
-from odoo import http
+from odoo import http, release
 from odoo.http import request
 from odoo.tools import config
 from urllib3.util import parse_url
@@ -22,7 +22,20 @@ if TYPE_CHECKING:
 
 RUNTIME_IDENTITY_ENV_KEY = "LAUNCHPLANE_RUNTIME_IDENTITY_JSON"
 READINESS_REQUEST_LIMIT_BYTES = 1024 * 1024
+DEVELOPER_INSTANCE_NAMES = {"", "local", "dev", "development"}
 _logger = logging.getLogger(__name__)
+
+
+def _release_commit_missing() -> bool:
+    instance = os.environ.get("PLATFORM_INSTANCE", "").strip().lower()
+    return instance not in DEVELOPER_INSTANCE_NAMES and not release.deployed_commit
+
+
+if _release_commit_missing():
+    _logger.error(
+        "No release commit: set ODOO_RELEASE_COMMIT, or source_git_ref in %s, to the full 40-character commit",
+        RUNTIME_IDENTITY_ENV_KEY,
+    )
 
 
 def _website_id_for_host(website: "odoo.model.website", host: str) -> int | None:

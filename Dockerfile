@@ -35,7 +35,8 @@ RUN set -eux; \
       git -C odoo apply /patches/20.0-pypdf-incremental-writer.patch; \
       git -C odoo apply /patches/20.0-link-label-decoration.patch; \
       git -C odoo apply /patches/20.0-upgrade-view-not-null.patch; \
-    fi
+    fi; \
+    cat /patches/release-commit.py >> odoo/odoo/release.py
 
 # Community addons for 20.0 on the image-owned addons path. No module here auto-installs.
 # muk_web_enterprise_theme needs web_enterprise and is never copied.
