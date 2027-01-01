@@ -172,10 +172,6 @@ class LaunchplaneRuntimeHealthController(http.Controller):
                     body = {"status": "fail", "runtime_identity_error": "not_object"}
                     status = 500
 
-        if status == 200 and _release_commit_missing():
-            body = {"status": "fail", "release_commit_error": "missing"}
-            status = 500
-
         return request.make_response(
             json.dumps(body, separators=(",", ":"), sort_keys=True),
             headers=[

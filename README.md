@@ -212,8 +212,8 @@ invalid `ODOO_RELEASE_COMMIT` does not fall back. An empty one counts as unset.
 `odoo.release.deployed_commit` holds the result.
 
 Without a commit the version stays plain. If `PLATFORM_INSTANCE` is also set to
-anything but `local`, `dev` or `development`, Odoo still starts, logs an error,
-and `/launchplane/health` returns 500 with `release_commit_error`.
+anything but `local`, `dev` or `development`, Odoo logs one error at start and
+stays healthy.
 
 Downstream runtime overrides must preserve `/opt/launchplane/addons` in the
 effective addons path and `base,web,launchplane_runtime_health` in the effective
@@ -670,7 +670,7 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
 - `scripts/smoke-db-init.sh <image-reference>` checks database-backed Odoo
   initialization and the installed state of `base` and `launchplane_runtime_health`,
   authenticated shell and database dump commands, the release commit in Odoo's
-  version and health, and that
+  version, the error for a missing one, and that
   disposable Odoo process listings omit database password values and flags.
   It also requires a successful, nonempty run of upstream Odoo's
   image/attachment tests against the installed Pillow. The selection retains

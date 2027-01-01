@@ -296,7 +296,7 @@ http_get() {
 	docker run --rm \
 		--network "${network_name}" \
 		curlimages/curl:8.16.0 \
-		-sS "http://${odoo_container}:8069$1"
+		-fsS "http://${odoo_container}:8069$1"
 }
 
 assert_health() {
@@ -305,28 +305,35 @@ import json
 import sys
 
 payload = json.load(sys.stdin)
-expected_status, error = sys.argv[1:]
-assert payload["status"] == expected_status, payload
-if error:
-    assert payload["release_commit_error"] == error, payload
-else:
-    assert payload["runtime_identity"]["artifact_id"] == "artifact-smoke", payload
-' "$@"
+assert payload["status"] == "pass", payload
+runtime_identity = payload["runtime_identity"]
+assert runtime_identity["product"] == "odoo-smoke", payload
+assert runtime_identity["artifact_id"] == "artifact-smoke", payload
+'
+}
+
+assert_release_commit_errors() {
+	local logs count
+	logs="$(docker logs "${odoo_container}" 2>&1)"
+	count="$(grep -Ec 'ERROR .*No release commit' <<<"${logs}" || true)"
+	if [[ "${count}" != "$1" ]]; then
+		echo "${logs}" >&2
+		echo "Expected $1 missing release commit errors, got ${count}" >&2
+		exit 1
+	fi
 }
 
 start_odoo testing "{${identity_without_commit},\"source_git_ref\":\"${release_commit}\"}"
 assert_password_absent_from_processes "${odoo_container}"
-assert_health pass ""
+assert_health
+assert_release_commit_errors 0
 
 start_odoo local "{${identity_without_commit}}"
-assert_health pass ""
+assert_health
+assert_release_commit_errors 0
 
 start_odoo testing "{${identity_without_commit}}"
-assert_health fail missing
-if ! grep -Eq 'ERROR .*No release commit' <<<"$(docker logs "${odoo_container}" 2>&1)"; then
-	docker logs "${odoo_container}" >&2 || true
-	echo "Expected an error at start for a missing release commit" >&2
-	exit 1
-fi
+assert_health
+assert_release_commit_errors 1
 
 echo "database-backed smoke checks passed: ${image_reference}"

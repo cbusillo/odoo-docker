@@ -26,6 +26,8 @@ cases = [
     ({"ODOO_RELEASE_COMMIT": FIRST, "LAUNCHPLANE_RUNTIME_IDENTITY_JSON": identity(SECOND)}, f"{plain}-{FIRST[:12]}"),
     ({"ODOO_RELEASE_COMMIT": "main", "LAUNCHPLANE_RUNTIME_IDENTITY_JSON": identity(SECOND)}, plain),
     ({"LAUNCHPLANE_RUNTIME_IDENTITY_JSON": "{broken"}, plain),
+    ({"LAUNCHPLANE_RUNTIME_IDENTITY_JSON": identity(SECOND[:39])}, plain),
+    ({"ODOO_RELEASE_COMMIT": "", "LAUNCHPLANE_RUNTIME_IDENTITY_JSON": identity(SECOND)}, f"{plain}-{SECOND[:12]}"),
 ]
 for variables, expected in cases:
     actual = version_with(**variables)
