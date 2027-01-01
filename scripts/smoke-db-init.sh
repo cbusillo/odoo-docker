@@ -259,55 +259,74 @@ if [[ "${shell_ready}" != "true" ]]; then
 fi
 assert_password_absent_from_processes "${shell_container}"
 
-runtime_identity_json="{\"schema_version\":1,\"product\":\"odoo-smoke\",\"context\":\"smoke\",\"instance\":\"testing\",\"artifact_id\":\"artifact-smoke\"}"
+docker run --rm -i --network none --entrypoint /venv/bin/python "${image_reference}" - <"${fixture_dir}/release_commit.py"
 
-docker run -d \
-	--name "${odoo_container}" \
-	--network "${network_name}" \
-	-e ODOO_DB_HOST="${postgres_container}" \
-	-e ODOO_DB_PORT=5432 \
-	-e ODOO_DB_NAME="${health_db_name}" \
-	-e ODOO_DB_USER="${db_user}" \
-	-e ODOO_DB_PASSWORD="${db_password}" \
-	-e ODOO_MASTER_PASSWORD="safe-master" \
-	-e ODOO_ADMIN_PASSWORD="safe-admin" \
-	-e LAUNCHPLANE_RUNTIME_IDENTITY_JSON="${runtime_identity_json}" \
-	"${image_reference}" \
-	odoo-bin --http-interface=0.0.0.0 --max-cron-threads=0 --log-level=warn >/dev/null
+identity_without_commit='"schema_version":1,"product":"odoo-smoke","context":"smoke","instance":"testing","artifact_id":"artifact-smoke"'
+release_commit="0123456789abcdef0123456789abcdef01234567"
 
-health_ready=false
-for _ in {1..90}; do
-	if docker run --rm \
+start_odoo() {
+	docker rm -f "${odoo_container}" >/dev/null 2>&1 || true
+	docker run -d \
+		--name "${odoo_container}" \
+		--network "${network_name}" \
+		-e ODOO_DB_HOST="${postgres_container}" \
+		-e ODOO_DB_PORT=5432 \
+		-e ODOO_DB_NAME="${health_db_name}" \
+		-e ODOO_DB_USER="${db_user}" \
+		-e ODOO_DB_PASSWORD="${db_password}" \
+		-e ODOO_MASTER_PASSWORD="safe-master" \
+		-e ODOO_ADMIN_PASSWORD="safe-admin" \
+		-e PLATFORM_INSTANCE="$1" \
+		-e LAUNCHPLANE_RUNTIME_IDENTITY_JSON="$2" \
+		"${image_reference}" \
+		odoo-bin --http-interface=0.0.0.0 --max-cron-threads=0 --log-level=warn >/dev/null
+
+	for _ in {1..90}; do
+		if http_get /web/health >/dev/null 2>&1; then
+			return
+		fi
+		sleep 2
+	done
+	docker logs "${odoo_container}" >&2 || true
+	echo "Odoo did not become ready" >&2
+	exit 1
+}
+
+http_get() {
+	docker run --rm \
 		--network "${network_name}" \
 		curlimages/curl:8.16.0 \
-		-fsS "http://${odoo_container}:8069/launchplane/health" >/dev/null 2>&1; then
-		health_ready=true
-		break
-	fi
-	sleep 2
-done
+		-sS "http://${odoo_container}:8069$1"
+}
 
-if [[ "${health_ready}" != "true" ]]; then
-	docker logs "${odoo_container}" >&2 || true
-	echo "Launchplane health endpoint did not become ready" >&2
-	exit 1
-fi
-
-assert_password_absent_from_processes "${odoo_container}"
-
-docker run --rm \
-	--network "${network_name}" \
-	curlimages/curl:8.16.0 \
-	-fsS "http://${odoo_container}:8069/launchplane/health" \
-	| python3 -c '
+assert_health() {
+	http_get /launchplane/health | python3 -c '
 import json
 import sys
 
 payload = json.load(sys.stdin)
-assert payload["status"] == "pass", payload
-runtime_identity = payload["runtime_identity"]
-assert runtime_identity["product"] == "odoo-smoke", payload
-assert runtime_identity["artifact_id"] == "artifact-smoke", payload
-'
+expected_status, error = sys.argv[1:]
+assert payload["status"] == expected_status, payload
+if error:
+    assert payload["release_commit_error"] == error, payload
+else:
+    assert payload["runtime_identity"]["artifact_id"] == "artifact-smoke", payload
+' "$@"
+}
+
+start_odoo testing "{${identity_without_commit},\"source_git_ref\":\"${release_commit}\"}"
+assert_password_absent_from_processes "${odoo_container}"
+assert_health pass ""
+
+start_odoo local "{${identity_without_commit}}"
+assert_health pass ""
+
+start_odoo testing "{${identity_without_commit}}"
+assert_health fail missing
+if ! grep -Eq 'ERROR .*No release commit' <<<"$(docker logs "${odoo_container}" 2>&1)"; then
+	docker logs "${odoo_container}" >&2 || true
+	echo "Expected an error at start for a missing release commit" >&2
+	exit 1
+fi
 
 echo "database-backed smoke checks passed: ${image_reference}"

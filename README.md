@@ -200,6 +200,21 @@ When `LAUNCHPLANE_RUNTIME_IDENTITY_JSON` is present and valid, the parsed object
 is returned as `runtime_identity`. If the variable is present but malformed, the
 endpoint returns a failing response instead of echoing raw environment text.
 
+### Release commit in Odoo's version
+
+Odoo offers open pages a **Refresh** button when its version text changes. The
+image adds the release's commit to that text, such as `20.0-8160c491f742`, so
+products do nothing for it. `version_info` and the series stay Odoo's own.
+
+The commit is `ODOO_RELEASE_COMMIT`, or else `source_git_ref` from
+`LAUNCHPLANE_RUNTIME_IDENTITY_JSON`. Only 40 hexadecimal characters count, and an
+invalid `ODOO_RELEASE_COMMIT` does not fall back. An empty one counts as unset.
+`odoo.release.deployed_commit` holds the result.
+
+Without a commit the version stays plain. If `PLATFORM_INSTANCE` is also set to
+anything but `local`, `dev` or `development`, Odoo still starts, logs an error,
+and `/launchplane/health` returns 500 with `release_commit_error`.
+
 Downstream runtime overrides must preserve `/opt/launchplane/addons` in the
 effective addons path and `base,web,launchplane_runtime_health` in the effective
 server-wide modules. `/odoo/odoo-bin` normalizes server-mode invocations to keep
@@ -654,7 +669,8 @@ Use `--target runtime-devtools` and a separate local tag for its browser layer.
   PostGIS.
 - `scripts/smoke-db-init.sh <image-reference>` checks database-backed Odoo
   initialization and the installed state of `base` and `launchplane_runtime_health`,
-  authenticated shell and database dump commands, and that
+  authenticated shell and database dump commands, the release commit in Odoo's
+  version and health, and that
   disposable Odoo process listings omit database password values and flags.
   It also requires a successful, nonempty run of upstream Odoo's
   image/attachment tests against the installed Pillow. The selection retains
